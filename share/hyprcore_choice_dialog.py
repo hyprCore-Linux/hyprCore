@@ -2159,6 +2159,8 @@ def pack_back_button(parent: Gtk.Box, on_back) -> Gtk.Button:
     btn.set_valign(Gtk.Align.END)
     btn.set_margin_top(8)
     btn.set_margin_bottom(14)
+    btn.set_margin_start(18)
+    btn.set_margin_end(16)
     btn.get_style_context().add_class("hyprcore-secondary")
     btn.connect("clicked", lambda *_: on_back())
     parent.pack_end(btn, False, False, 0)
@@ -2195,6 +2197,7 @@ def _menu_icon(item_id: str, icon: str = "") -> str:
         "calendar": "x-office-calendar",
         "fmt12": "preferences-system-time",
         "fmt24": "preferences-system-time",
+        "format": "preferences-system-time",
         "setclock": "document-edit",
         "timezone": "mark-location",
         "volume": "audio-volume-high",
@@ -3625,22 +3628,33 @@ def show_hub(
         size["placed"] = placed
 
     def _reveal_nav(btn: Gtk.Widget) -> bool:
-        """Keep the accent row on screen. System sits at the bottom of the list."""
+        """If the selected row is off-screen, nudge just enough to show it.
+
+        Do not pin the selection to the top of the sidebar — that jumps the
+        whole menu on every click.
+        """
         try:
             alloc = btn.get_allocation()
             if int(alloc.height) < 2:
-                return True
+                return False
             adj = nav_scroll.get_vadjustment()
             page = float(adj.get_page_size() or 0)
+            value = float(adj.get_value() or 0)
             upper = float(adj.get_upper() or 0)
             y = float(alloc.y)
-            target = y - 8
-            if page > 0:
-                target = min(target, max(0.0, upper - page))
-            adj.set_value(max(0.0, target))
+            h = float(alloc.height)
+            pad = 8.0
+            if page <= 0:
+                return False
+            if y < value + pad:
+                target = max(0.0, y - pad)
+            elif y + h > value + page - pad:
+                target = min(max(0.0, upper - page), y + h - page + pad)
+            else:
+                return False
+            adj.set_value(target)
         except Exception:
             return False
-        btn.queue_draw()
         return False
 
     def _show(section_id: str, drill_id: str) -> None:
