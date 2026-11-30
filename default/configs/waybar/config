@@ -11,7 +11,7 @@
     "hyprland/window"
   ],
   "modules-right": [
-    "clock",
+    "custom/clock",
     "image#volume",
     "image#cpu",
     "image#memory",
@@ -94,15 +94,16 @@
     ],
     "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click battery"
   },
-  "clock": {
-    "interval": 30,
-    "format": "{:%a %b %d  %I:%M %p}",
-    "tooltip": false,
-    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click datetime",
-    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-datetime"
-  },
   "tray": {
     "spacing": 6,
     "icon-size": 16
+  },
+  "custom/clock": {
+    "exec": "$HOME/.config/waybar/scripts/clock.sh",
+    "interval": 30,
+    "format": "{}",
+    "tooltip": false,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click datetime",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-datetime"
   }
 }

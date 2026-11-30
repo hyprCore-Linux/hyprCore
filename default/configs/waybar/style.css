@@ -1,12 +1,12 @@
 /* BEGIN gtk-theme:waybar-vars */
-@define-color wb_fg #ebdbb2;
-@define-color wb_bg #282828;
-@define-color wb_surface #3c3a36;
-@define-color wb_dim #aea387;
-@define-color wb_muted #d1c39f;
-@define-color wb_inactive0 #3c3a36;
-@define-color wb_inactive1 #343330;
-@define-color wb_hover rgba(60, 58, 54, 0.45);
+@define-color wb_fg #eeffff;
+@define-color wb_bg #212121;
+@define-color wb_surface #363737;
+@define-color wb_dim #aeb9b9;
+@define-color wb_muted #d2e1e1;
+@define-color wb_inactive0 #363737;
+@define-color wb_inactive1 #2e2e2e;
+@define-color wb_hover rgba(54, 55, 55, 0.45);
 /* END gtk-theme:waybar-vars */
 
 /* Capsule bar (dots-hyprland layout, hyprCore @wb_* colors). */
@@ -78,6 +78,47 @@ window#waybar {
   background: @wb_fg;
 }
 
+/* Waybar 0.12 hardcodes "dispatch workspace N", which Hyprland 0.56 Lua rejects.
+   custom/wsN clicks use hl.dsp.focus instead. */
+#custom-ws1,
+#custom-ws2,
+#custom-ws3,
+#custom-ws4 {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  margin: 6px 2px;
+  color: @wb_dim;
+  background: transparent;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+#custom-ws1.active,
+#custom-ws2.active,
+#custom-ws3.active,
+#custom-ws4.active {
+  background: @wb_fg;
+  color: @wb_bg;
+}
+
+#custom-ws1:hover,
+#custom-ws2:hover,
+#custom-ws3:hover,
+#custom-ws4:hover {
+  color: @wb_fg;
+  background: @wb_hover;
+}
+
+#custom-ws1.active:hover,
+#custom-ws2.active:hover,
+#custom-ws3.active:hover,
+#custom-ws4.active:hover {
+  color: @wb_bg;
+  background: @wb_fg;
+}
+
 #window {
   padding: 0 12px;
   margin: 6px 4px;
@@ -86,7 +127,8 @@ window#waybar {
   font-size: 13px;
 }
 
-#clock {
+#clock,
+#custom-clock {
   padding: 0 14px;
   margin: 4px 4px;
   color: @wb_fg;
@@ -131,25 +173,28 @@ window#waybar {
   margin: 6px 3px;
   border-radius: 14px;
   background: transparent;
+  /* Nerd Font first so md-tabs (tabs mode) resolves; FA covers tile/cascade. */
   font-family: "Symbols Nerd Font", "FontAwesome", "Inter", "Cantarell", "DejaVu Sans", sans-serif;
   font-weight: 600;
   color: @wb_fg;
 }
 
-#custom-layout,
 #custom-gtk-sync {
   min-width: 3.2em;
 }
 
 #custom-layout {
-  min-width: 28px;
+  min-width: 5.5em;
   margin-left: 8px;
-  padding: 0 10px;
-  font-size: 15px;
+  /* Icon + Cascade/Grid/Tab label, vertically centered in the capsule. */
+  min-height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
 }
 
 #custom-layout.tile,
-#custom-layout.float {
+#custom-layout.float,
+#custom-layout.tabs {
   color: @wb_fg;
 }
 
