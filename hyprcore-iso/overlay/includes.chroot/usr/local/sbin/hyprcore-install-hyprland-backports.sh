@@ -5,15 +5,14 @@
 #
 # Target OS: Debian 13 (trixie).
 # - hyprland / hyprland-dev: 0.56.2+ds-3 from snapshot.debian.org
-# - hyprpaper: 0.8.4-1~bpo13+1 from the same snapshot era
-#   (sid 0.8.5 aborts with "free(): invalid pointer" against Hyprland 0.56.2)
+# - hyprpaper: 0.8.5-1 from sid (matches libhyprtoolkit6 / Hyprland 0.56 stack)
 # - xdph / guiutils / hyprpicker / hyprlock: from unstable (low pin priority)
 # Kernel is handled separately by hyprcore-install-kernel-latest.sh.
 set -euo pipefail
 
 HYPRLAND_VER="${HYPRCORE_HYPRLAND_VER:-0.56.2+ds-3}"
 HYPRLAND_SNAPSHOT="${HYPRCORE_HYPRLAND_SNAPSHOT:-20260914T142711Z}"
-HYPR_PAPER_VER="${HYPRCORE_HYPR_PAPER_VER:-0.8.4-1~bpo13+1}"
+HYPR_PAPER_VER="${HYPRCORE_HYPR_PAPER_VER:-0.8.5-1}"
 DEB_CACHE="${HYPRCORE_HYPRLAND_DEBDIR:-/usr/share/hyprcore/debs/hyprland-0.56}"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 
@@ -49,8 +48,7 @@ _ensure_sid_apt() {
 		/etc/apt/sources.list.d/hyprland-0.56-sid.list
 
 	cat >/etc/apt/sources.list.d/hyprcore-sid.list <<'EOF'
-# Low-priority sid for Hyprland 0.56 companions (xdph / guiutils / …).
-# hyprpaper is NOT taken from sid — 0.8.5 crashes with Hyprland 0.56.2.
+# Low-priority sid for Hyprland 0.56 companions (hyprpaper / xdph / guiutils / …).
 # Only used with: apt-get install -t unstable …
 deb http://deb.debian.org/debian sid main contrib non-free non-free-firmware
 EOF
@@ -79,8 +77,9 @@ Pin: version ${HYPRLAND_VER}
 Pin-Priority: 1001
 EOF
 
-	# Hold hyprpaper on the known-good 0.8.4 build (sid 0.8.5 crashes).
-	cat >/etc/apt/preferences.d/hyprcore-hyprpaper-084 <<EOF
+	# Hold hyprpaper on 0.8.5 so trixie-backports cannot downgrade it.
+	rm -f /etc/apt/preferences.d/hyprcore-hyprpaper-084
+	cat >/etc/apt/preferences.d/hyprcore-hyprpaper-085 <<EOF
 Package: hyprpaper
 Pin: version ${HYPR_PAPER_VER}
 Pin-Priority: 1001
@@ -111,7 +110,8 @@ _download_stack_debs() {
 	else
 		enc="${HYPR_PAPER_VER//'~'/%7E}"
 		enc="${enc//+/%2B}"
-		url="${base}/hyprpaper/hyprpaper_${enc}_${ARCH}.deb"
+		# 0.8.5 lives in current sid, not the frozen hyprland snapshot.
+		url="https://deb.debian.org/debian/pool/main/h/hyprpaper/hyprpaper_${enc}_${ARCH}.deb"
 		_log "download ${deb}"
 		_fetch "${url}" "${dest}"
 	fi

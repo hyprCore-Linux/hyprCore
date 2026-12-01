@@ -3282,12 +3282,13 @@ def _update_worker(password: str) -> None:
                 "apt",
                 "upgrade",
                 "-y",
+                "--allow-downgrades",
                 "-o",
                 "Dpkg::Options::=--force-confdef",
                 "-o",
                 "Dpkg::Options::=--force-confold",
             ],
-            "sudo apt upgrade -y",
+            "sudo apt upgrade -y --allow-downgrades",
         ),
     )
     ok = True
