@@ -3,11 +3,11 @@ set -euo pipefail
 SCRIPT="$(readlink -f "$0")"
 LIB="$(cd "$(dirname "$SCRIPT")" && pwd)"
 APP="$LIB/apps/gtk-colors"
+cd "$APP"
 THEME=""
 for cand in "$LIB/gtk-theme/python" /usr/share/hyprcore/gtk-theme/python; do
   [[ -f "$cand/gtk_theme.py" ]] && THEME="$cand" && break
 done
 export PYTHONPATH="${THEME:+$THEME:}$APP${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONUNBUFFERED=1
-cd "$APP"
 exec python3 "$APP/colors.py" "$@"
