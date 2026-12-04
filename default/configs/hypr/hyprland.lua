@@ -196,6 +196,8 @@ hl.gesture({
 local mod = "SUPER"
 
 hl.bind(mod .. " + Return", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
+hl.bind(mod .. " + Q", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
+hl.bind(mod .. " + R", hl.dsp.exec_cmd("hyprcore-fuzzel"))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("hyprcore-launch gtk-files"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
 hl.bind(mod .. " + G", hl.dsp.exec_cmd("hyprcore-launch env GSK_RENDERER=ngl gtk-edit"))
@@ -232,6 +234,11 @@ hl.bind("ALT + Alt_R", hl.dsp.exec_cmd("hyprcore-window-switch --commit"), { rel
 hl.bind("ALT + Escape", hl.dsp.window.cycle_next({ next = true }))
 hl.bind("ALT + F4", hl.dsp.window.close())
 hl.bind("CTRL + Q", hl.dsp.window.close())
+hl.bind(mod .. " + C", hl.dsp.window.close())
+hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind(mod .. " + S", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/scratchpad.sh"))
 hl.bind(mod .. " + Up", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 hl.bind(mod .. " + Down", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
 hl.bind(mod .. " + Left", hl.dsp.window.move({ direction = "l" }))
@@ -271,8 +278,14 @@ hl.bind("CTRL + ALT + SHIFT + left", hl.dsp.window.move({ workspace = -1 }))
 hl.bind("CTRL + ALT + SHIFT + right", hl.dsp.window.move({ workspace = "+1" }))
 hl.bind(mod .. " + SHIFT + page_down", hl.dsp.window.move({ workspace = "+1" }))
 hl.bind(mod .. " + SHIFT + page_up", hl.dsp.window.move({ workspace = -1 }))
-hl.bind(mod .. " + SHIFT + left", hl.dsp.window.move({ monitor = "l" }))
-hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ monitor = "r" }))
+hl.bind(mod .. " + SHIFT + left", hl.dsp.window.move({ direction = "l" }))
+hl.bind(mod .. " + SHIFT + Left", hl.dsp.window.move({ direction = "l" }))
+hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ direction = "r" }))
+hl.bind(mod .. " + SHIFT + Right", hl.dsp.window.move({ direction = "r" }))
+hl.bind(mod .. " + SHIFT + up", hl.dsp.window.move({ direction = "u" }))
+hl.bind(mod .. " + SHIFT + Up", hl.dsp.window.move({ direction = "u" }))
+hl.bind(mod .. " + SHIFT + down", hl.dsp.window.move({ direction = "d" }))
+hl.bind(mod .. " + SHIFT + Down", hl.dsp.window.move({ direction = "d" }))
 
 hl.workspace_rule({
     workspace = "1",
@@ -304,6 +317,26 @@ hl.bind(mod .. " + 7", hl.dsp.focus({ workspace = 7 }))
 hl.bind(mod .. " + 8", hl.dsp.focus({ workspace = 8 }))
 hl.bind(mod .. " + 9", hl.dsp.focus({ workspace = 9 }))
 hl.bind(mod .. " + 0", hl.dsp.focus({ workspace = 10 }))
+-- Numpad digits. NumLock is its own modifier, so each key is bound with and without it.
+local pad = {
+    { "KP_1", "KP_End", 1 },
+    { "KP_2", "KP_Down", 2 },
+    { "KP_3", "KP_Next", 3 },
+    { "KP_4", "KP_Left", 4 },
+    { "KP_5", "KP_Begin", 5 },
+    { "KP_6", "KP_Right", 6 },
+    { "KP_7", "KP_Home", 7 },
+    { "KP_8", "KP_Up", 8 },
+    { "KP_9", "KP_Prior", 9 },
+    { "KP_0", "KP_Insert", 10 },
+}
+for _, row in ipairs(pad) do
+    local on, off, ws = row[1], row[2], row[3]
+    hl.bind(mod .. " + " .. on, hl.dsp.focus({ workspace = ws }))
+    hl.bind(mod .. " + MOD2 + " .. on, hl.dsp.focus({ workspace = ws }))
+    hl.bind(mod .. " + " .. off, hl.dsp.focus({ workspace = ws }))
+    hl.bind(mod .. " + MOD2 + " .. off, hl.dsp.focus({ workspace = ws }))
+end
 hl.bind(mod .. " + SHIFT + 1", hl.dsp.window.move({ workspace = 1 }))
 hl.bind(mod .. " + SHIFT + 2", hl.dsp.window.move({ workspace = 2 }))
 hl.bind(mod .. " + SHIFT + 3", hl.dsp.window.move({ workspace = 3 }))
@@ -337,6 +370,8 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd("hyprcore-volume mute-toggle"))
 -- Needed for apps with no title bar to grab, and for Chromium and root X11 tools.
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { drag = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { drag = true })
+hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind("mouse:273", hl.dsp.exec_cmd("hyprcore-desktop-rmb"), { non_consuming = true })
 
 
