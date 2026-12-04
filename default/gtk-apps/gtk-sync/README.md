@@ -6,7 +6,7 @@ On hyprCore Linux desktops, gtk-files **Setup Sync** launches this tree from
 `/usr/local/lib/hyprcore/gtk-apps/gtk-sync/` (populated by `syn-to-devices.sh`
 with prebuilt `target/release/` binaries so cargo is not required on the ISO).
 
-Clients push/pull over **HTTPS (TLS)** with a shared username/password. Servers keep timestamped history in CouchDB + on-disk blobs (default retention **24 hours**).
+Clients push/pull over **HTTPS (TLS)** with a shared username/password. Servers keep timestamped file bytes in CouchDB + on-disk blobs (default retention **24 hours**). Delete and move records are kept for **1 year**, so a client offline that long drops the old path instead of uploading it again.
 
 ## Install
 
