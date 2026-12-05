@@ -62,8 +62,8 @@ active_plugins = [
 ]
 
 [state]
-window_width = 650
-window_height = 500
+window_width = 1028
+window_height = 768
 side_panel_size = 267
 bottom_panel_size = 667
 side_panel_page = "filebrowser"

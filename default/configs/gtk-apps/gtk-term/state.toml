@@ -1,5 +1,5 @@
-window_width = 900
-window_height = 560
+window_width = 1028
+window_height = 768
 zoom = 1.0
 profile = "custom-monokai-2"
-maximized = true
+maximized = false

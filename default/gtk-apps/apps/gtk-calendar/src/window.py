@@ -66,7 +66,7 @@ class CalendarWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
         super().__init__(application=app, title="Calendar")
         self.add_css_class("gtk-calendar")
-        self.set_default_size(1280, 820)
+        self.set_default_size(1028, 768)
         self.store = Store()
         today = date.today()
         self.view_year = today.year

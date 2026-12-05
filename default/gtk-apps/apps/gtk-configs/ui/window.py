@@ -64,7 +64,7 @@ except ImportError:
 class ConfigsWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application, store: ConfigStore):
         super().__init__(application=app, title="Configs")
-        self.set_default_size(980, 720)
+        self.set_default_size(1028, 768)
         self.store = store
         self.sections = build_schema()
         self._field_rows: list[FieldRow] = []

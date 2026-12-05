@@ -66,7 +66,7 @@ def _bind_commit(entry: Gtk.Entry, callback) -> None:
 class ColorsWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
         super().__init__(application=app, title="Colors")
-        self.set_default_size(600, 800)
+        self.set_default_size(1028, 768)
 
         self.current_rgb = (255, 251, 0)
         self.updating_fields = False

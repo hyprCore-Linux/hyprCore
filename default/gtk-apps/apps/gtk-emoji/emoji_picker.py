@@ -31,8 +31,8 @@ CATEGORIES = (
 )
 
 COLUMNS = 14
-WINDOW_WIDTH = 980
-WINDOW_HEIGHT = 680
+WINDOW_WIDTH = 1028
+WINDOW_HEIGHT = 768
 
 
 def load_gtk_emoji_index():
