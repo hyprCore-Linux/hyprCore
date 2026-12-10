@@ -2192,19 +2192,34 @@ def session_page() -> Gtk.Widget:
     """Log out, reboot, and shut down."""
     box = _page()
     box.pack_start(_note("End this session or power off the computer."), False, False, 0)
-    for action, label, desc in (
-        ("logout", "Log Out", "End this session"),
-        ("reboot", "Reboot", "Restart this computer"),
-        ("shutdown", "Shut Down", "Power off this computer"),
+    for action, label, desc, icon_name in (
+        ("logout", "Log out", "End this session", "system-log-out"),
+        ("reboot", "Reboot", "Restart this computer", "system-reboot"),
+        ("shutdown", "Shut down", "Power off this computer", "system-shutdown"),
     ):
-        row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.set_margin_top(6)
+        row.set_margin_bottom(6)
+        row.get_style_context().add_class("hyprcore-pref-row")
+        icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.LARGE_TOOLBAR)
+        icon.set_valign(Gtk.Align.CENTER)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_hexpand(True)
+        text.set_valign(Gtk.Align.CENTER)
+        title = Gtk.Label(label=label, xalign=0.0)
+        title.get_style_context().add_class("hyprcore-row-title")
+        hint = Gtk.Label(label=desc, xalign=0.0)
+        hint.get_style_context().add_class("hyprcore-subtitle")
+        text.pack_start(title, False, False, 0)
+        text.pack_start(hint, False, False, 0)
         btn = _button(label)
-        btn.set_halign(Gtk.Align.FILL)
-        btn.set_hexpand(True)
+        btn.set_valign(Gtk.Align.CENTER)
+        btn.set_halign(Gtk.Align.END)
+        btn.set_size_request(128, 36)
         btn.connect("clicked", lambda *_a, a=action: _session_action(a))
-        hint = _note(desc)
+        row.pack_start(icon, False, False, 0)
+        row.pack_start(text, True, True, 0)
         row.pack_start(btn, False, False, 0)
-        row.pack_start(hint, False, False, 0)
         box.pack_start(row, False, False, 0)
     return box
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Hyprcore-Greeter
+Comment=Dark LightDM greeter
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Hyprcore-Greeter
+IconTheme=Papirus-Dark
+CursorTheme=Adwaita
+ButtonLayout=close
