@@ -117,6 +117,15 @@ _check() {
 
 OVERLAY="${ISO_ROOT}/overlay/includes.chroot"
 _check "hyprcore-hyprland-session-env.sh" "$OVERLAY/usr/share/hyprcore/hyprcore-hyprland-session-env.sh"
+_check "hyprcore-repair-hypr-lua" "$OVERLAY/usr/local/bin/hyprcore-repair-hypr-lua"
+if grep -q '/usr/local/bin/hyprcore-repair-hypr-lua' "$OVERLAY/usr/share/hyprcore/hyprcore-hyprland-session.sh" 2>/dev/null \
+	&& grep -q 'def _lua_assign_separator' "$BUILD_ROOT/default/gtk-apps/gtk-theme/python/gtk_theme.py" 2>/dev/null; then
+	echo "  OK  Hyprland login repairs missing Lua commas"
+	_ok=$((_ok + 1))
+else
+	echo "  MISSING  Hyprland Lua comma repair (session hook or gtk-theme separator)"
+	_fail=$((_fail + 1))
+fi
 _check "hyprcore-x11-app" "$OVERLAY/usr/local/bin/hyprcore-x11-app"
 _check "hypr-settings" "$OVERLAY/usr/local/bin/hypr-settings"
 _check "hypr-settings desktop" "$OVERLAY/usr/share/applications/hypr-settings.desktop"

@@ -45,4 +45,13 @@ EOF
 	fi
 fi
 
+# gtk-theme rewrites border/rounding lines on login. If that drops the comma
+# before the next field, Hyprland cannot parse the config on the next boot.
+# The ISO ships the repair on /usr/local/bin; a user copy is only a fallback.
+if [ -x /usr/local/bin/hyprcore-repair-hypr-lua ]; then
+	/usr/local/bin/hyprcore-repair-hypr-lua
+elif [ -x "${HOME:-}/.local/bin/hyprcore-repair-hypr-lua" ]; then
+	"${HOME}/.local/bin/hyprcore-repair-hypr-lua"
+fi
+
 exec start-hyprland

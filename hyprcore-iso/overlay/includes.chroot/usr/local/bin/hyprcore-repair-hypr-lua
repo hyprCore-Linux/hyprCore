@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Restore Lua commas on Hyprland config assignments before the compositor starts."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+
+def _code(line: str) -> str:
+    """Line contents with a trailing comment removed, strings left intact."""
+    out: list[str] = []
+    quote = ""
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < len(line):
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            i += 1
+            continue
+        if c in ("'", '"'):
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "-" and i + 1 < len(line) and line[i + 1] == "-":
+            break
+        out.append(c)
+        i += 1
+    return "".join(out).rstrip()
+
+
+def _brace_delta(code: str) -> int:
+    delta = 0
+    quote = ""
+    i = 0
+    while i < len(code):
+        c = code[i]
+        if quote:
+            if c == "\\" and i + 1 < len(code):
+                i += 2
+                continue
+            if c == quote:
+                quote = ""
+            i += 1
+            continue
+        if c in ("'", '"'):
+            quote = c
+        elif c in "{[(":
+            delta += 1
+        elif c in "}])":
+            delta -= 1
+        i += 1
+    return delta
+
+
+def _needs_separator(lines: list[str], index: int) -> str:
+    for nxt in lines[index + 1 :]:
+        t = nxt.strip()
+        if not t or t.startswith("--"):
+            continue
+        if t[0] in "})]":
+            return ""
+        return ","
+    return ""
+
+
+def repair_text(text: str) -> str:
+    lines = text.splitlines(keepends=True)
+    depth = 0
+    depths: list[int] = []
+    for line in lines:
+        depths.append(depth)
+        depth = max(0, depth + _brace_delta(_code(line)))
+    out: list[str] = []
+    for index, line in enumerate(lines):
+        if depths[index] <= 0:
+            out.append(line)
+            continue
+        bare = line.rstrip("\r\n")
+        nl = line[len(bare) :] or "\n"
+        trimmed = bare.lstrip()
+        indent = bare[: len(bare) - len(trimmed)]
+        code = _code(trimmed)
+        if (
+            not code
+            or "=" not in code
+            or code.endswith((",", ";", "{", "(", "[", "}", ")", "]"))
+        ):
+            out.append(line)
+            continue
+        # Field assignment only. Skip comparisons and function calls.
+        name, sep, _value = code.partition("=")
+        if sep != "=" or not name.strip().replace(".", "").replace("_", "").isalnum():
+            out.append(line)
+            continue
+        if not _needs_separator(lines, index):
+            out.append(line)
+            continue
+        if "--" in trimmed:
+            left, right = trimmed.split("--", 1)
+            left = left.rstrip().rstrip(",;")
+            out.append(f"{indent}{left}, --{right}{nl}")
+        else:
+            out.append(f"{indent}{code.rstrip().rstrip(',;')},{nl}")
+    return "".join(out)
+
+
+def _targets() -> list[Path]:
+    home = Path.home()
+    xdg = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config"))
+    seen: set[Path] = set()
+    out: list[Path] = []
+    for folder in (xdg / "hypr", home / "configs" / "hypr"):
+        for name in ("hyprland.lua", "binds-personal.lua", "monitors.lua", "workspaces.lua"):
+            path = folder / name
+            if not path.is_file():
+                continue
+            try:
+                key = path.resolve()
+            except OSError:
+                key = path
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(path)
+    return out
+
+
+def main() -> int:
+    changed = 0
+    for path in _targets():
+        try:
+            original = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            print(f"hyprcore-repair-hypr-lua: {path}: {exc}", file=sys.stderr)
+            continue
+        updated = repair_text(original)
+        if updated == original:
+            continue
+        path.write_text(updated, encoding="utf-8")
+        changed += 1
+        print(f"hyprcore-repair-hypr-lua: repaired {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

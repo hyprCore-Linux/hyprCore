@@ -964,18 +964,41 @@ def _hex_to_hypr_rgb(hex_color: str) -> Optional[str]:
     return f"rgb({r:02x}{g:02x}{b:02x})"
 
 
+def _lua_assign_separator(lines: list[str], index: int, trimmed: str) -> str:
+    """Separator required before the next table field.
+
+    gtk-theme rewrites these assignments on every login. A comment between
+    fields is not a separator, so a missing comma makes Hyprland fail to parse
+    on the next boot.
+    """
+    assign = trimmed.split("--", 1)[0].rstrip()
+    if assign.endswith(","):
+        return ","
+    if assign.endswith(";"):
+        return ";"
+    for nxt in lines[index + 1 :]:
+        t = nxt.strip()
+        if not t or t.startswith("--"):
+            continue
+        if t[0] in "})]":
+            return ""
+        return ","
+    return ""
+
+
 def _replace_hypr_assign(text: str, key: str, value: str) -> str:
     lines = text.splitlines(keepends=True)
     out: list[str] = []
     key_eq = f"{key} ="
     key_eq2 = f"{key}="
-    for line in lines:
+    for index, line in enumerate(lines):
         bare = line.rstrip("\r\n")
         nl = line[len(bare) :]
         trimmed = bare.lstrip()
         indent = bare[: len(bare) - len(trimmed)]
         if trimmed.startswith(key_eq) or trimmed.startswith(key_eq2):
-            out.append(f"{indent}{key} = {value}{nl or chr(10)}")
+            sep = _lua_assign_separator(lines, index, trimmed)
+            out.append(f"{indent}{key} = {value}{sep}{nl or chr(10)}")
         else:
             out.append(line)
     return "".join(out)
