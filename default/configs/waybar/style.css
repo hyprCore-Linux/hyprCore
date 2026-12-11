@@ -9,6 +9,9 @@
 @define-color wb_hover rgba(54, 55, 55, 0.45);
 /* END gtk-theme:waybar-vars */
 
+@define-color wb_warn #ffb74d;
+@define-color wb_critical #ef9a9a;
+
 /* Capsule bar (dots-hyprland layout, hyprCore @wb_* colors). */
 
 * {
@@ -142,8 +145,7 @@ window#waybar {
 }
 
 #custom-settings,
-#custom-power,
-#network {
+#custom-power {
   min-width: 28px;
   padding: 0 8px;
   margin: 6px 3px;
@@ -152,6 +154,47 @@ window#waybar {
   font-family: "FontAwesome", "Inter", "Cantarell", "DejaVu Sans", sans-serif;
   font-size: 13px;
   color: @wb_fg;
+}
+
+#custom-network {
+  /* Rates are fixed-width in network-rate.py; min-width keeps the slot steady. */
+  min-width: 138px;
+  padding: 0 8px;
+  margin: 6px 3px;
+  border-radius: 14px;
+  background: transparent;
+  font-family: "FontAwesome", "JetBrains Mono", "DejaVu Sans Mono", "Inter", "Cantarell", "DejaVu Sans", sans-serif;
+  font-size: 11px;
+  font-feature-settings: "tnum";
+  color: @wb_fg;
+}
+
+#custom-network.rates-off {
+  min-width: 28px;
+}
+
+#custom-cpu-value,
+#custom-memory-value,
+#custom-volume-value {
+  min-width: 2.6em;
+  padding: 0 2px 0 0;
+  margin: 6px 2px 6px 0;
+  border-radius: 14px;
+  background: transparent;
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", "Inter", "Cantarell", "DejaVu Sans", sans-serif;
+  font-size: 11px;
+  font-feature-settings: "tnum";
+  color: @wb_fg;
+}
+
+#custom-cpu-value.warn,
+#custom-memory-value.warn {
+  color: @wb_warn;
+}
+
+#custom-cpu-value.critical,
+#custom-memory-value.critical {
+  color: @wb_critical;
 }
 
 #image.cpu,
@@ -221,6 +264,7 @@ tooltip {
   color: @wb_muted;
 }
 
+#custom-network.disconnected,
 #network.disconnected {
   color: @wb_dim;
 }

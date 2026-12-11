@@ -1,0 +1,4 @@
+# Waybar network module (edited by gtk-configs → Waybar).
+# show_rates = true  → icon + ↓/↑ speeds
+# show_rates = true → connection icon only
+show_rates = true

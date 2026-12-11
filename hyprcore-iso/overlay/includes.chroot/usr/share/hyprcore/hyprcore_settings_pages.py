@@ -456,6 +456,285 @@ def bluetooth_page() -> Gtk.Widget:
     return box
 
 
+def _fmt_bytes(n: int) -> str:
+    n = max(0, int(n or 0))
+    if n < 1024:
+        return f"{n} B"
+    if n < 1024**2:
+        return f"{n / 1024:.1f} KB"
+    if n < 1024**3:
+        return f"{n / (1024 ** 2):.1f} MB"
+    return f"{n / (1024 ** 3):.1f} GB"
+
+
+def _nettop_script() -> str:
+    for path in (
+        os.path.join(_HERE, "hyprcore_nettop.py"),
+        "/usr/share/hyprcore/hyprcore_nettop.py",
+        os.path.expanduser("~/.local/share/hyprcore/hyprcore_nettop.py"),
+    ):
+        if os.path.isfile(path):
+            return path
+    return os.path.join(_HERE, "hyprcore_nettop.py")
+
+
+def network_activity_page() -> Gtk.Widget:
+    """Live per-process / per-host traffic (nettop-style) via privileged probe."""
+    box = _page()
+    box.pack_start(
+        _note(
+            "Shows TCP/UDP traffic by process and remote host. "
+            "Start asks for your password so packet capture can run."
+        ),
+        False,
+        False,
+        0,
+    )
+
+    controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    start_btn = _button("Start")
+    stop_btn = _button("Stop")
+    stop_btn.set_sensitive(False)
+    pause_btn = Gtk.ToggleButton(label="Pause")
+    pause_btn.set_relief(Gtk.ReliefStyle.NONE)
+    pause_btn.get_style_context().add_class("hyprcore-secondary")
+    pause_btn.set_sensitive(False)
+    zero_btn = Gtk.CheckButton(label="Hide idle")
+    zero_btn.set_active(True)
+    resolve_btn = Gtk.CheckButton(label="Resolve hosts")
+    resolve_btn.set_active(True)
+    controls.pack_start(start_btn, False, False, 0)
+    controls.pack_start(stop_btn, False, False, 0)
+    controls.pack_start(pause_btn, False, False, 0)
+    controls.pack_start(zero_btn, False, False, 0)
+    controls.pack_start(resolve_btn, False, False, 0)
+    box.pack_start(controls, False, False, 0)
+
+    status = _note("Idle — press Start to capture.")
+    box.pack_start(status, False, False, 0)
+
+    # columns: name, pid, recv, sent, total, sort_key
+    store = Gtk.TreeStore(str, str, str, str, str, int)
+    view = Gtk.TreeView(model=store)
+    view.set_headers_visible(True)
+    view.set_enable_tree_lines(True)
+    # Always show hosts under each process — no collapse/expand toggles.
+    view.set_show_expanders(False)
+    view.get_style_context().add_class("hyprcore-list")
+    view.connect("test-collapse-row", lambda *_a: True)
+    for i, title, xalign in (
+        (0, "Process / Host", 0.0),
+        (1, "PID", 1.0),
+        (2, "Recv", 1.0),
+        (3, "Sent", 1.0),
+        (4, "Total", 1.0),
+    ):
+        col = Gtk.TreeViewColumn(title)
+        cell = Gtk.CellRendererText()
+        cell.set_property("xalign", xalign)
+        if i == 0:
+            cell.set_property("ellipsize", Pango.EllipsizeMode.END)
+        col.pack_start(cell, True)
+        col.add_attribute(cell, "text", i)
+        col.set_expand(i == 0)
+        col.set_min_width(72 if i else 160)
+        view.append_column(col)
+
+    scroll = Gtk.ScrolledWindow()
+    scroll.get_style_context().add_class("hyprcore-list-frame")
+    scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+    scroll.set_vexpand(True)
+    scroll.set_size_request(-1, 320)
+    scroll.add(view)
+    box.pack_start(scroll, True, True, 0)
+
+    state: dict = {
+        "proc": None,
+        "thread": None,
+        "running": False,
+        "paused": False,
+        "gen": 0,
+    }
+
+    def _apply_snapshot(gen: int, snap: dict) -> bool:
+        if gen != state["gen"] or state["paused"]:
+            return False
+        store.clear()
+        procs = snap.get("procs") or []
+        for proc in procs:
+            total = int(proc.get("recv") or 0) + int(proc.get("sent") or 0)
+            parent = store.append(
+                None,
+                (
+                    str(proc.get("cmd") or "—"),
+                    str(proc.get("pid") if proc.get("pid") is not None else ""),
+                    _fmt_bytes(int(proc.get("recv") or 0)),
+                    _fmt_bytes(int(proc.get("sent") or 0)),
+                    _fmt_bytes(total),
+                    total,
+                ),
+            )
+            for host in proc.get("hosts") or []:
+                htotal = int(host.get("recv") or 0) + int(host.get("sent") or 0)
+                label = host.get("name") or host.get("host") or "—"
+                hip = host.get("host") or ""
+                if label != hip and hip:
+                    label = f"{label} ({hip})"
+                store.append(
+                    parent,
+                    (
+                        f"  {label}",
+                        "",
+                        _fmt_bytes(int(host.get("recv") or 0)),
+                        _fmt_bytes(int(host.get("sent") or 0)),
+                        _fmt_bytes(htotal),
+                        htotal,
+                    ),
+                )
+        view.expand_all()
+        stats = snap.get("stats") or {}
+        status.set_text(
+            f"Live · packets {stats.get('packets', 0)} · "
+            f"unmapped {_fmt_bytes(int(stats.get('unmapped_recv') or 0))}↓ "
+            f"{_fmt_bytes(int(stats.get('unmapped_sent') or 0))}↑"
+        )
+        return False
+
+    def _reader(gen: int, proc: subprocess.Popen) -> None:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            if gen != state["gen"]:
+                break
+            text = (line or "").strip()
+            if not text:
+                continue
+            try:
+                snap = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            if "error" in snap:
+                GLib.idle_add(status.set_text, f"Error: {snap['error']}")
+                break
+            GLib.idle_add(_apply_snapshot, gen, snap)
+        code = proc.poll()
+        def _done() -> bool:
+            if gen != state["gen"]:
+                return False
+            state["running"] = False
+            state["proc"] = None
+            start_btn.set_sensitive(True)
+            stop_btn.set_sensitive(False)
+            pause_btn.set_sensitive(False)
+            pause_btn.set_active(False)
+            if code not in (0, None) and "Error:" not in (status.get_text() or ""):
+                status.set_text("Capture stopped.")
+            elif not (status.get_text() or "").startswith("Error"):
+                status.set_text("Stopped.")
+            return False
+        GLib.idle_add(_done)
+
+    def _stop(*_a) -> None:
+        state["gen"] += 1
+        proc = state.get("proc")
+        state["proc"] = None
+        state["running"] = False
+        if proc and proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=2)
+            except Exception:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+        start_btn.set_sensitive(True)
+        stop_btn.set_sensitive(False)
+        pause_btn.set_sensitive(False)
+        pause_btn.set_active(False)
+        status.set_text("Stopped.")
+
+    def _start(*_a) -> None:
+        if state["running"]:
+            return
+        password = _ask_sudo_password(
+            "Enter your sudo password to capture network traffic.",
+            confirm="Start",
+        )
+        if not password:
+            return
+        script = _nettop_script()
+        if not os.path.isfile(script):
+            status.set_text("Missing hyprcore_nettop.py")
+            return
+        argv = [
+            "sudo",
+            "-S",
+            "-p",
+            "",
+            "python3",
+            script,
+            "probe",
+            "--interval",
+            "2",
+        ]
+        if zero_btn.get_active():
+            argv.append("--filter-zero")
+        if not resolve_btn.get_active():
+            argv.append("--no-resolve")
+        try:
+            proc = subprocess.Popen(
+                argv,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+        except OSError as exc:
+            status.set_text(f"Could not start: {exc}")
+            return
+        try:
+            assert proc.stdin is not None
+            proc.stdin.write(password + "\n")
+            proc.stdin.flush()
+            proc.stdin.close()
+        except OSError:
+            proc.kill()
+            status.set_text("Could not send password.")
+            return
+        state["gen"] += 1
+        gen = state["gen"]
+        state["proc"] = proc
+        state["running"] = True
+        state["paused"] = False
+        start_btn.set_sensitive(False)
+        stop_btn.set_sensitive(True)
+        pause_btn.set_sensitive(True)
+        pause_btn.set_active(False)
+        status.set_text("Capturing…")
+        store.clear()
+        threading.Thread(target=_reader, args=(gen, proc), daemon=True).start()
+
+    def _pause_toggled(btn: Gtk.ToggleButton) -> None:
+        state["paused"] = btn.get_active()
+        if state["paused"]:
+            status.set_text("Paused — capture still running.")
+        elif state["running"]:
+            status.set_text("Capturing…")
+
+    def _on_destroy(*_a) -> None:
+        _stop()
+
+    start_btn.connect("clicked", _start)
+    stop_btn.connect("clicked", _stop)
+    pause_btn.connect("toggled", _pause_toggled)
+    box.connect("destroy", _on_destroy)
+    return box
+
+
 _ROTATIONS = (
     (0, "Normal"),
     (1, "90°"),
@@ -1592,6 +1871,202 @@ def screensaver_page() -> Gtk.Widget:
     enabled.connect("clicked", _enable)
     box.pack_start(save, False, False, 0)
     box.pack_start(enabled, False, False, 0)
+    box.pack_start(msg, False, False, 0)
+    return box
+
+
+_WAYBAR_DIR = Path.home() / ".config" / "waybar"
+_WAYBAR_MODULES = _WAYBAR_DIR / "modules.toml"
+_WAYBAR_MODULE_DEFAULTS: dict[str, bool] = {
+    "show_clock": True,
+    "show_weather": True,
+    "show_gtk_sync": True,
+    "show_volume": True,
+    "show_cpu": True,
+    "show_memory": True,
+    "show_network": True,
+    "show_battery": True,
+    "show_power": True,
+    "volume_show_value": False,
+    "cpu_show_value": False,
+    "memory_show_value": False,
+    "network_show_value": True,
+    "battery_show_value": True,
+}
+_WAYBAR_MODULE_ROWS: tuple[tuple[str, str, str | None, str | None], ...] = (
+    ("show_clock", "Date & Time", None, None),
+    ("show_weather", "Weather", None, None),
+    ("show_gtk_sync", "GTK Sync", None, None),
+    ("show_volume", "Volume", "volume_show_value", "Show value"),
+    ("show_cpu", "CPU", "cpu_show_value", "Show %"),
+    ("show_memory", "Memory (RAM)", "memory_show_value", "Show %"),
+    ("show_network", "Network", "network_show_value", "Show ↑/↓"),
+    ("show_battery", "Battery", "battery_show_value", "Show %"),
+    ("show_power", "Session & power", None, None),
+)
+
+
+def _waybar_load_modules() -> dict[str, bool]:
+    prefs = dict(_WAYBAR_MODULE_DEFAULTS)
+    # Prefer ~/.config/waybar (symlink), then ~/configs/waybar.
+    for path in (
+        _WAYBAR_MODULES,
+        Path.home() / "configs" / "waybar" / "modules.toml",
+    ):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            s = line.split("#", 1)[0].strip()
+            if "=" not in s:
+                continue
+            k, _, v = s.partition("=")
+            key = k.strip()
+            if key in prefs:
+                prefs[key] = v.strip().lower() in ("1", "true", "yes", "on")
+        break
+    return prefs
+
+
+def _waybar_write_modules(prefs: dict[str, bool]) -> Path:
+    lines = [
+        "# Waybar right-module visibility (Settings → Waybar).",
+        "# show_* = include the module; *_show_value = show numeric / rate text beside it.",
+        "",
+    ]
+    for key in (
+        "show_clock",
+        "show_weather",
+        "show_gtk_sync",
+        "show_volume",
+        "show_cpu",
+        "show_memory",
+        "show_network",
+        "show_battery",
+        "show_power",
+    ):
+        lines.append(f"{key} = {'true' if prefs.get(key, True) else 'false'}")
+    lines.append("")
+    for key in (
+        "volume_show_value",
+        "cpu_show_value",
+        "memory_show_value",
+        "network_show_value",
+        "battery_show_value",
+    ):
+        default = _WAYBAR_MODULE_DEFAULTS.get(key, False)
+        lines.append(f"{key} = {'true' if prefs.get(key, default) else 'false'}")
+    lines.append("")
+    text = "\n".join(lines)
+    written: list[Path] = []
+    for path in (
+        _WAYBAR_MODULES,
+        Path.home() / "configs" / "waybar" / "modules.toml",
+    ):
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # Same inode when ~/.config/waybar → ~/configs/waybar.
+            real = path.resolve()
+            if any(w.resolve() == real for w in written):
+                continue
+            path.write_text(text, encoding="utf-8")
+            written.append(path)
+        except OSError:
+            continue
+    if not written:
+        raise OSError("Could not write waybar/modules.toml")
+    return written[0]
+
+
+def _waybar_restart() -> tuple[bool, str]:
+    apply = _WAYBAR_DIR / "scripts" / "apply-modules.py"
+    conf = _WAYBAR_DIR / "config"
+    launch = _WAYBAR_DIR / "scripts" / "launch.sh"
+    if not apply.is_file():
+        apply = Path.home() / "configs" / "waybar" / "scripts" / "apply-modules.py"
+        conf = Path.home() / "configs" / "waybar" / "config"
+        launch = Path.home() / "configs" / "waybar" / "scripts" / "launch.sh"
+    if apply.is_file():
+        ok, out = _run(["python3", str(apply), str(conf)], timeout=8)
+        if not ok:
+            return False, out or "apply-modules failed"
+    _run(["killall", "waybar"], timeout=4)
+    if not launch.is_file():
+        return False, "waybar launch.sh not found"
+    try:
+        subprocess.Popen(
+            ["bash", str(launch)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        return False, str(exc)
+    return True, "Waybar reloaded"
+
+
+def waybar_page() -> Gtk.Widget:
+    """Toggle which modules appear on the Waybar, then Save to apply."""
+    box = _page()
+    box.pack_start(
+        _note(
+            "Choose what appears on the right side of the Waybar. "
+            "Press Save to write the prefs and reload the bar."
+        ),
+        False,
+        False,
+        0,
+    )
+    state = _waybar_load_modules()
+    draft = dict(state)
+
+    box.pack_start(_section("Modules"), False, False, 0)
+    for show_key, label, value_key, value_label in _WAYBAR_MODULE_ROWS:
+        box.pack_start(
+            _switch_row(
+                label,
+                draft.get(show_key, True),
+                lambda on, k=show_key: draft.__setitem__(k, on),
+            ),
+            False,
+            False,
+            0,
+        )
+        if value_key and value_label:
+            indent = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+            pad = Gtk.Label(label="    ")
+            indent.pack_start(pad, False, False, 0)
+            sub = _switch_row(
+                value_label,
+                draft.get(value_key, False),
+                lambda on, k=value_key: draft.__setitem__(k, on),
+            )
+            indent.pack_start(sub, True, True, 0)
+            box.pack_start(indent, False, False, 0)
+
+    msg = _note("")
+    save = _button("Save")
+    try:
+        import hyprcore_choice_dialog as choice
+
+        save.get_style_context().remove_class("hyprcore-secondary")
+        save.get_style_context().add_class("hyprcore-primary")
+        choice.paint_settings_button(save)
+    except Exception:
+        pass
+
+    def _save(*_a) -> None:
+        try:
+            _waybar_write_modules(draft)
+        except OSError as exc:
+            msg.set_text(str(exc))
+            return
+        ok, out = _waybar_restart()
+        msg.set_text("Saved — Waybar reloaded." if ok else (out or "Saved, but Waybar did not restart."))
+
+    save.connect("clicked", _save)
+    box.pack_start(save, False, False, 0)
     box.pack_start(msg, False, False, 0)
     return box
 

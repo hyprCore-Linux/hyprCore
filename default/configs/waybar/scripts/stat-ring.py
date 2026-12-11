@@ -161,6 +161,15 @@ def _draw_ring(path: Path, percent: float, icon: str, fg: str, dim: str, muted: 
     tmp.replace(path)
 
 
+def _load_color(pct: float, fg: str) -> str:
+    """CPU/RAM ring: light orange above 50%, light red above 80%."""
+    if pct >= 80.0:
+        return "#ef9a9a"  # light red
+    if pct >= 50.0:
+        return "#ffb74d"  # light orange
+    return fg
+
+
 def _render(kind: str) -> None:
     fg, dim = _waybar_colors()
     out_dir = _runtime_dir()
@@ -171,10 +180,12 @@ def _render(kind: str) -> None:
         tooltip = f"CPU {pct:.0f}%"
         icon = "\uf4bc"
         muted = False
+        ring_fg = _load_color(pct, fg)
     elif kind == "memory":
         pct, tooltip = _mem_percent()
         icon = "\uefc5"
         muted = False
+        ring_fg = _load_color(pct, fg)
     else:
         pct, muted, tooltip = _volume()
         if muted or pct <= 0.5:
@@ -183,11 +194,16 @@ def _render(kind: str) -> None:
             icon = "\uf027"
         else:
             icon = "\uf028"
+        ring_fg = fg
 
-    _draw_ring(png, 0.0 if muted else pct, icon, fg, dim, muted=muted)
+    _draw_ring(png, 0.0 if muted else pct, icon, ring_fg, dim, muted=muted)
     tmp = out_dir / f"{kind}.tooltip.tmp"
     tmp.write_text(tooltip + "\n", encoding="utf-8")
     tmp.replace(out_dir / f"{kind}.tooltip")
+    # Numeric value for custom/*-value modules (show % beside the ring).
+    pct_tmp = out_dir / f"{kind}.pct.tmp"
+    pct_tmp.write_text(f"{pct:.0f}\n", encoding="utf-8")
+    pct_tmp.replace(out_dir / f"{kind}.pct")
 
 
 def _daemon_loop() -> None:

@@ -1,0 +1,217 @@
+{
+  "layer": "top",
+  "output": [
+    "HDMI-A-1"
+  ],
+  "position": "top",
+  "height": 42,
+  "margin-top": 12,
+  "margin-left": 8,
+  "margin-right": 8,
+  "spacing": 0,
+  "modules-left": [
+    "image#menu",
+    "hyprland/window"
+  ],
+  "modules-center": [
+    "group/workspaces",
+    "custom/layout"
+  ],
+  "modules-right": [
+    "custom/clock",
+    "custom/weather",
+    "custom/gtk-sync",
+    "image#volume",
+    "image#cpu",
+    "image#memory",
+    "custom/network",
+    "tray",
+    "custom/settings",
+    "battery",
+    "custom/power"
+  ],
+  "image#menu": {
+    "exec": "$HOME/.config/waybar/scripts/face-circle.py",
+    "size": 28,
+    "tooltip": "Applications",
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click fuzzel"
+  },
+  "custom/settings": {
+    "format": "\uf013",
+    "tooltip": "Settings",
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click settings"
+  },
+  "custom/power": {
+    "format": "\uf011",
+    "tooltip": "Power",
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click power"
+  },
+  "custom/layout": {
+    "exec": "$HOME/.config/hypr/window-manager.py layout-status",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 8,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "$HOME/.config/hypr/window-manager.py layout-toggle"
+  },
+  "custom/gtk-sync": {
+    "exec": "$HOME/.config/waybar/gtk-sync-status.sh",
+    "return-type": "json",
+    "interval": 3,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click sync",
+    "on-click-right": "$HOME/.config/waybar/gtk-sync-status.sh"
+  },
+  "group/workspaces": {
+    "orientation": "horizontal",
+    "modules": [
+      "custom/ws1",
+      "custom/ws2",
+      "custom/ws3",
+      "custom/ws4"
+    ]
+  },
+  "custom/ws1": {
+    "exec": "$HOME/.config/waybar/scripts/ws-button.sh 1",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })'",
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+  "custom/ws2": {
+    "exec": "$HOME/.config/waybar/scripts/ws-button.sh 2",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'",
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+  "custom/ws3": {
+    "exec": "$HOME/.config/waybar/scripts/ws-button.sh 3",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 3 })'",
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+  "custom/ws4": {
+    "exec": "$HOME/.config/waybar/scripts/ws-button.sh 4",
+    "return-type": "json",
+    "format": "{}",
+    "on-click": "hyprctl dispatch 'hl.dsp.focus({ workspace = 4 })'",
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+  "hyprland/window": {
+    "format": "{}",
+    "max-length": 48,
+    "separate-outputs": true
+  },
+  "image#volume": {
+    "exec": "$HOME/.config/waybar/scripts/stat-ring.sh volume",
+    "size": 28,
+    "interval": 1,
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click volume",
+    "on-scroll-up": "hyprcore-volume +5",
+    "on-scroll-down": "hyprcore-volume -5",
+    "on-click-middle": "hyprcore-volume mute-toggle"
+  },
+  "custom/network": {
+    "exec": "$HOME/.config/waybar/scripts/network-rate.py",
+    "return-type": "json",
+    "interval": 2,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click network"
+  },
+  "image#cpu": {
+    "exec": "$HOME/.config/waybar/scripts/stat-ring.sh cpu",
+    "size": 28,
+    "interval": 2,
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click cpu",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click btop"
+  },
+  "image#memory": {
+    "exec": "$HOME/.config/waybar/scripts/stat-ring.sh memory",
+    "size": 28,
+    "interval": 2,
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click memory",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click btop"
+  },
+  "custom/cpu-value": {
+    "exec": "$HOME/.config/waybar/scripts/stat-value.sh cpu",
+    "return-type": "json",
+    "interval": 1,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click cpu",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click btop"
+  },
+  "custom/memory-value": {
+    "exec": "$HOME/.config/waybar/scripts/stat-value.sh memory",
+    "return-type": "json",
+    "interval": 1,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click memory",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click btop"
+  },
+  "custom/volume-value": {
+    "exec": "$HOME/.config/waybar/scripts/stat-value.sh volume",
+    "return-type": "json",
+    "interval": 1,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click volume",
+    "on-scroll-up": "hyprcore-volume +5",
+    "on-scroll-down": "hyprcore-volume -5",
+    "on-click-middle": "hyprcore-volume mute-toggle"
+  },
+  "battery": {
+    "format": "{icon} {capacity}%",
+    "format-charging": "{icon} {capacity}% \uf0e7",
+    "format-plugged": "{icon} {capacity}%",
+    "format-icons": [
+      "\udb80\udc7a",
+      "\udb80\udc7b",
+      "\udb80\udc7c",
+      "\udb80\udc7d",
+      "\udb80\udc7e",
+      "\udb80\udc7f",
+      "\udb80\udc80",
+      "\udb80\udc81",
+      "\udb80\udc82",
+      "\udb80\udc79"
+    ],
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click battery"
+  },
+  "custom/weather": {
+    "exec": "$HOME/.config/waybar/weather.sh",
+    "return-type": "json",
+    "interval": 600,
+    "format": "{}",
+    "tooltip": true,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click weather"
+  },
+  "custom/clock": {
+    "exec": "$HOME/.config/waybar/scripts/clock.sh",
+    "interval": 30,
+    "format": "{}",
+    "tooltip": false,
+    "on-click": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-waybar-click datetime",
+    "on-click-right": "PATH=\"$HOME/.local/bin:$PATH\" hyprcore-datetime"
+  },
+  "tray": {
+    "spacing": 6,
+    "icon-size": 16
+  },
+  "clock": {
+    "format": "{:%I:%M %p  %b %d}"
+  }
+}

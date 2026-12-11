@@ -1,0 +1,18 @@
+# Waybar right-module visibility (edited by gtk-configs → Waybar modules).
+# show_* = include the module; *_show_value = show numeric / rate text beside it.
+
+show_clock = true
+show_weather = true
+show_gtk_sync = true
+show_volume = true
+show_cpu = true
+show_memory = true
+show_network = true
+show_battery = true
+show_power = true
+
+volume_show_value = false
+cpu_show_value = false
+memory_show_value = false
+network_show_value = true
+battery_show_value = true
