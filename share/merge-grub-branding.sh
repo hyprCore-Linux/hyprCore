@@ -169,12 +169,45 @@ install_isolinux_splash() {
 	fi
 }
 
+# Live menu stays graphical. The kernel must not inherit that mode:
+# gfxpayload=keep leaves the theme framebuffer up, so choosing "Live system"
+# looks like a return to the GRUB menu (and some firmware never leaves it).
+write_live_grub_config() {
+	local _dest="$1"
+	cat >"$_dest" <<'EOF'
+set default=0
+
+if [ x$feature_default_font_path = xy ] ; then
+    font=unicode
+else
+    font=$prefix/unicode.pf2
+fi
+
+# Text handoff. gfxpayload=keep reuses GRUB's theme mode, which this image's
+# kernel cannot take over, so the firmware redraws the GRUB menu.
+set gfxmode=auto
+set gfxpayload=text
+insmod all_video
+insmod gfxterm
+insmod png
+
+source /boot/grub/theme.cfg
+
+terminal_output gfxterm
+EOF
+	chmod 0644 "$_dest"
+}
+
 install_bootloader() {
 	local _dest="$1"
 	mkdir -p "$_dest/live-theme"
 	cp -a "$GRUB16" "$_dest/splash.png"
 	write_grub_theme_txt "$_dest/live-theme/theme.txt" "../splash.png"
 	write_theme_cfg "$_dest/theme.cfg"
+	# live-build builds the ISO grub.cfg from the grub-pc templates only.
+	if [[ "$(basename "$_dest")" == "grub-pc" ]]; then
+		write_live_grub_config "$_dest/config.cfg"
+	fi
 }
 
 GRUB16="$(pick_grub_16x9 || true)"

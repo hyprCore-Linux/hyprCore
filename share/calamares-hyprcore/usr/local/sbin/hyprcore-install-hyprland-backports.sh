@@ -5,37 +5,23 @@
 #
 # Target OS: Debian 13 (trixie).
 # - hyprland / hyprland-dev: 0.56.2+ds-3 from snapshot.debian.org
-# - hyprpaper: 0.8.5-1 from sid (matches libhyprtoolkit6 / Hyprland 0.56 stack)
-# - xdph / guiutils / hyprpicker / hyprlock: from unstable (low pin priority)
+# - hyprpaper and the rest of the stack: the same snapshot, not today's sid.
+#   Current sid is Hyprland 0.57 and no longer has the libraries 0.56.2 needs
+#   (libhyprtoolkit6, libre2-11-absl20260526, libstdc++6 16).
 # Kernel is handled separately by hyprcore-install-kernel-latest.sh.
 set -euo pipefail
 
 HYPRLAND_VER="${HYPRCORE_HYPRLAND_VER:-0.56.2+ds-3}"
 HYPRLAND_SNAPSHOT="${HYPRCORE_HYPRLAND_SNAPSHOT:-20260914T142711Z}"
-HYPR_PAPER_VER="${HYPRCORE_HYPR_PAPER_VER:-0.8.5-1}"
-DEB_CACHE="${HYPRCORE_HYPRLAND_DEBDIR:-/usr/share/hyprcore/debs/hyprland-0.56}"
-ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+# 0.8.4-1+b2 is the sid hyprpaper in the 0.56.2 snapshot. 0.8.5 needs a newer stack.
+HYPR_PAPER_VER="${HYPRCORE_HYPR_PAPER_VER:-0.8.4-1+b2}"
 
 _log() { printf '[hyprcore-hyprland] %s\n' "$*"; }
-_warn() { printf '[hyprcore-hyprland] WARNING: %s\n' "$*" >&2; }
 
 _suite() {
 	# shellcheck disable=SC1091
 	. /etc/os-release 2>/dev/null || true
 	printf '%s' "${VERSION_CODENAME:-trixie}"
-}
-
-_fetch() {
-	local url="$1" dest="$2"
-	if command -v wget >/dev/null 2>&1; then
-		wget -q -O "${dest}.partial" "${url}"
-	elif command -v curl >/dev/null 2>&1; then
-		curl -fsSL -o "${dest}.partial" "${url}"
-	else
-		_warn "need wget or curl to fetch ${url}"
-		return 1
-	fi
-	mv -f "${dest}.partial" "${dest}"
 }
 
 _ensure_sid_apt() {
@@ -47,10 +33,11 @@ _ensure_sid_apt() {
 		/etc/dkms/nvidia-current.conf \
 		/etc/apt/sources.list.d/hyprland-0.56-sid.list
 
-	cat >/etc/apt/sources.list.d/hyprcore-sid.list <<'EOF'
-# Low-priority sid for Hyprland 0.56 companions (hyprpaper / xdph / guiutils / …).
+	cat >/etc/apt/sources.list.d/hyprcore-sid.list <<EOF
+# Frozen sid from the Hyprland ${HYPRLAND_VER} snapshot.
+# Today's sid has moved to 0.57 and dropped this stack's libraries.
 # Only used with: apt-get install -t unstable …
-deb http://deb.debian.org/debian sid main contrib non-free non-free-firmware
+deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/${HYPRLAND_SNAPSHOT} sid main contrib non-free non-free-firmware
 EOF
 
 	cat >/etc/apt/preferences.d/hyprcore-sid <<'EOF'
@@ -77,44 +64,14 @@ Pin: version ${HYPRLAND_VER}
 Pin-Priority: 1001
 EOF
 
-	# Hold hyprpaper on 0.8.5 so trixie-backports cannot downgrade it.
-	rm -f /etc/apt/preferences.d/hyprcore-hyprpaper-084
-	cat >/etc/apt/preferences.d/hyprcore-hyprpaper-085 <<EOF
+	# Hold hyprpaper on the snapshot build so a newer sid upload cannot replace it.
+	rm -f /etc/apt/preferences.d/hyprcore-hyprpaper-084 \
+		/etc/apt/preferences.d/hyprcore-hyprpaper-085
+	cat >/etc/apt/preferences.d/hyprcore-hyprpaper-084 <<EOF
 Package: hyprpaper
 Pin: version ${HYPR_PAPER_VER}
 Pin-Priority: 1001
 EOF
-}
-
-_download_stack_debs() {
-	mkdir -p "${DEB_CACHE}"
-	local base="https://snapshot.debian.org/archive/debian/${HYPRLAND_SNAPSHOT}/pool/main/h"
-	local pkg deb dest url enc
-
-	for pkg in hyprland hyprland-dev; do
-		deb="${pkg}_${HYPRLAND_VER}_${ARCH}.deb"
-		dest="${DEB_CACHE}/${deb}"
-		if [[ -s "${dest}" ]]; then
-			_log "have ${deb}"
-			continue
-		fi
-		url="${base}/hyprland/${pkg}_${HYPRLAND_VER//+/%2B}_${ARCH}.deb"
-		_log "download ${deb}"
-		_fetch "${url}" "${dest}"
-	done
-
-	deb="hyprpaper_${HYPR_PAPER_VER}_${ARCH}.deb"
-	dest="${DEB_CACHE}/${deb}"
-	if [[ -s "${dest}" ]]; then
-		_log "have ${deb}"
-	else
-		enc="${HYPR_PAPER_VER//'~'/%7E}"
-		enc="${enc//+/%2B}"
-		# 0.8.5 lives in current sid, not the frozen hyprland snapshot.
-		url="https://deb.debian.org/debian/pool/main/h/hyprpaper/hyprpaper_${enc}_${ARCH}.deb"
-		_log "download ${deb}"
-		_fetch "${url}" "${dest}"
-	fi
 }
 
 _install_stack() {
@@ -127,34 +84,23 @@ _install_stack() {
 	_ensure_sid_apt
 	apt-get update -qq
 
-	_download_stack_debs
-
-	local -a debs=(
-		"${DEB_CACHE}/hyprland_${HYPRLAND_VER}_${ARCH}.deb"
-		"${DEB_CACHE}/hyprpaper_${HYPR_PAPER_VER}_${ARCH}.deb"
+	_log "install Hyprland ${HYPRLAND_VER} + hyprpaper ${HYPR_PAPER_VER} from snapshot ${HYPRLAND_SNAPSHOT} (suite=$(_suite))"
+	# Apt 3 treats a .deb path as the package name when that name is in the
+	# archive ("selecting hyprland instead of /path.deb"), then resolves
+	# dependencies against trixie. Ask the frozen snapshot for the whole stack.
+	local -a pkgs=(
+		"hyprland=${HYPRLAND_VER}"
+		"hyprpaper=${HYPR_PAPER_VER}"
+		xdg-desktop-portal-hyprland
+		hyprland-guiutils
+		hyprpicker
+		hyprlock
+		ydotool
 	)
 	if [[ "${with_dev}" -eq 1 ]]; then
-		debs+=("${DEB_CACHE}/hyprland-dev_${HYPRLAND_VER}_${ARCH}.deb")
+		pkgs+=("hyprland-dev=${HYPRLAND_VER}")
 	fi
-
-	local f
-	for f in "${debs[@]}"; do
-		[[ -s "${f}" ]] || {
-			_warn "missing ${f}"
-			return 1
-		}
-	done
-
-	_log "install Hyprland ${HYPRLAND_VER} + hyprpaper ${HYPR_PAPER_VER} + sid companions (suite=$(_suite))"
-	# Local hyprland/hyprpaper debs first; companions from unstable (not hyprpaper).
-	apt-get install -y \
-		"${debs[@]}"
-	apt-get install -y -t unstable \
-		xdg-desktop-portal-hyprland \
-		hyprland-guiutils \
-		hyprpicker \
-		hyprlock \
-		ydotool
+	apt-get install -y -t unstable "${pkgs[@]}"
 
 	_log "versions:"
 	dpkg -l hyprland hyprpaper xdg-desktop-portal-hyprland hyprland-guiutils hyprpicker hyprlock \

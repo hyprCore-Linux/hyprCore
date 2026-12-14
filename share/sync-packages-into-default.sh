@@ -19,6 +19,12 @@ if [[ -d "$PACKAGES/gtk-apps/gtk-theme/python" ]]; then
 		"$REPO_ROOT/default/gtk-apps/python/"
 	echo "sync-packages-into-default: gtk-theme python"
 fi
+if [[ -d "$PACKAGES/gtk-apps/gtk-calendar" ]]; then
+	rsync -a --delete --exclude '__pycache__' --exclude '.git' \
+		"$PACKAGES/gtk-apps/gtk-calendar/" \
+		"$REPO_ROOT/default/gtk-apps/apps/gtk-calendar/"
+	echo "sync-packages-into-default: gtk-calendar"
+fi
 if [[ -d "$PACKAGES/gtk-apps/gtk-configs" ]]; then
 	rsync -a --exclude '__pycache__' --exclude '.git' --exclude 'target' \
 		"$PACKAGES/gtk-apps/gtk-configs/" \

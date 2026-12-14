@@ -44,7 +44,25 @@ apt-get install -y -t "${backports}" \
 	linux-image-amd64 \
 	linux-headers-amd64
 
+# live-build's GRUB generator does `basename vmlinuz-*amd64`. With two
+# kernels, basename treats the second filename as a suffix and the default
+# menu entry stays on the older image. That 6.12 image panics on boot
+# ("Failed to execute /init (error -2)") before userspace starts.
+mapfile -t versions < <(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V)
+if ((${#versions[@]} > 1)); then
+	latest="${versions[-1]}"
+	_log "keeping kernel ${latest}; removing older images"
+	for ver in "${versions[@]}"; do
+		[[ "$ver" == "$latest" ]] && continue
+		_log "removing ${ver}"
+		apt-get purge -y "linux-image-${ver}" "linux-headers-${ver}" || true
+		rm -f "/boot/vmlinuz-${ver}" "/boot/initrd.img-${ver}" \
+			"/boot/System.map-${ver}" "/boot/config-${ver}"
+	done
+fi
+
 _log "versions:"
 dpkg -l linux-image-amd64 linux-headers-amd64 2>/dev/null \
 	| awk '/^ii/{print "  "$2" "$3}'
+ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/|  |'
 _log "OK."

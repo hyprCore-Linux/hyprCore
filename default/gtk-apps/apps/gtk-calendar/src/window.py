@@ -302,12 +302,8 @@ class CalendarWindow(Gtk.ApplicationWindow):
         button.cal-day.cal-picked label.cal-day-num {{
           font-weight: 700;
         }}
-        button.cal-day.outside {{
-          opacity: 0.42;
-        }}
-        button.cal-day.outside.cal-today,
-        button.cal-day.outside.cal-picked {{
-          opacity: 1;
+        button.cal-day.outside label.cal-day-num {{
+          opacity: 0.45;
         }}
         label.cal-dow {{
           color: {muted};
@@ -340,6 +336,9 @@ class CalendarWindow(Gtk.ApplicationWindow):
           font-size: {font_px}px;
           margin: 0;
           padding: 0;
+        }}
+        .cal-event-past {{
+          opacity: 0.38;
         }}
         label.cal-event-time {{
           font-size: {font_px}px;
@@ -564,6 +563,16 @@ class CalendarWindow(Gtk.ApplicationWindow):
                 )
         self._rebuild_agenda()
 
+    def _event_has_passed(self, ev: CalendarEvent) -> bool:
+        now = self._now()
+        start = as_local(ev.start)
+        if start > now:
+            return False
+        end = as_local(ev.end)
+        if end < start:
+            end = start
+        return end <= now
+
     def _event_color(self, ev: CalendarEvent) -> str:
         color = (ev.color or "").strip()
         if color.startswith("#") and len(color) in (4, 7):
@@ -615,6 +624,8 @@ class CalendarWindow(Gtk.ApplicationWindow):
             self._style_span(wrap, span_role)
             target = wrap
         self._bind_event_click(target, ev)
+        if self._event_has_passed(ev):
+            target.add_css_class("cal-event-past")
         return target
 
     def _bind_event_click(self, widget: Gtk.Widget, ev: CalendarEvent) -> None:
@@ -1058,6 +1069,8 @@ class CalendarWindow(Gtk.ApplicationWindow):
         box.append(texts)
         btn.set_child(box)
         btn.connect("clicked", lambda *_a, event=ev: self._show_event(event))
+        if self._event_has_passed(ev):
+            btn.add_css_class("cal-event-past")
         return btn
 
     def _show_event(self, ev: CalendarEvent) -> None:

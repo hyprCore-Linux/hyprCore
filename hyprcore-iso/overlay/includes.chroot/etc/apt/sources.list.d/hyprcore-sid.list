@@ -1,2 +1,2 @@
-# Low-priority sid for Hyprland 0.56 companions (hyprpaper / xdph / …).
-deb http://deb.debian.org/debian sid main contrib non-free non-free-firmware
+# Frozen sid from the Hyprland 0.56.2 snapshot. Rewritten by hyprcore-install-hyprland-backports.sh.
+deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20260914T142711Z sid main contrib non-free non-free-firmware
