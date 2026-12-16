@@ -209,14 +209,71 @@ def parse_ics(
 
     cal = Calendar.from_ical(text.encode("utf-8") if isinstance(text, str) else text)
     hint = str(cal.get("X-WR-CALNAME") or cal.get("NAME") or hint or "").strip()
-    events: list[CalendarEvent] = []
+    components = []
+    overrides: dict[str, list[datetime]] = {}
     for component in cal.walk("VEVENT"):
         status = str(component.get("STATUS") or "").upper()
         if status == "CANCELLED":
             continue
-        events.extend(_expand_ical_event(component, source, window_start, window_end))
+        components.append(component)
+        moved_from = _recurrence_override_start(component)
+        if moved_from is not None:
+            overrides.setdefault(_component_uid(component), []).append(moved_from)
+    events: list[CalendarEvent] = []
+    for component in components:
+        uid = _component_uid(component)
+        # A changed date in a series is a second VEVENT. Drop the original
+        # occurrence so the calendar does not draw that day twice.
+        extra = [] if _recurrence_override_start(component) is not None else overrides.get(uid, [])
+        events.extend(_expand_ical_event(component, source, window_start, window_end, extra))
+    events = _prefer_emoji_copies(events)
     events.sort(key=lambda ev: (ev.start, ev.title.lower()))
     return events, hint
+
+
+def _component_uid(component, fallback: str = "") -> str:
+    return str(component.get("UID") or fallback).strip()
+
+
+def _recurrence_override_start(component) -> datetime | None:
+    """Original start of a single edited date in a repeating series."""
+    if component.get("RECURRENCE-ID") is None:
+        return None
+    try:
+        start, _all_day = _as_datetime(component.decoded("RECURRENCE-ID"))
+    except Exception:
+        return None
+    return start
+
+
+def _starts_with_emoji(title: str) -> bool:
+    text = (title or "").lstrip()
+    return bool(text) and ord(text[0]) > 0x2300
+
+
+def _prefer_emoji_copies(events: list[CalendarEvent]) -> list[CalendarEvent]:
+    """A recurring feed lists the series and a renamed copy of the same day.
+
+    Keep the title that already has an emoji so the old name does not appear twice.
+    """
+    groups: dict[tuple[str, str], list[CalendarEvent]] = {}
+    order: list[tuple[str, str]] = []
+    for event in events:
+        key = (event.source_id, event.uid)
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(event)
+    chosen: list[CalendarEvent] = []
+    for key in order:
+        group = groups[key]
+        emoji = [event for event in group if _starts_with_emoji(event.title)]
+        plain = [event for event in group if not _starts_with_emoji(event.title)]
+        if emoji and plain:
+            chosen.extend(emoji[:1])
+        else:
+            chosen.append(group[0])
+    return chosen
 
 
 def _unfold(text: str) -> str:
@@ -307,7 +364,13 @@ def _as_datetime(value: object, default_tz=LOCAL_TZ) -> tuple[datetime, bool]:
     raise TypeError(f"Unsupported date value: {type(value)!r}")
 
 
-def _expand_ical_event(component, source: CalendarSource, window_start: datetime, window_end: datetime) -> Iterable[CalendarEvent]:
+def _expand_ical_event(
+    component,
+    source: CalendarSource,
+    window_start: datetime,
+    window_end: datetime,
+    extra_exdates: list[datetime] | None = None,
+) -> Iterable[CalendarEvent]:
     try:
         dtstart_raw = component.decoded("DTSTART")
     except Exception:
@@ -349,6 +412,8 @@ def _expand_ical_event(component, source: CalendarSource, window_start: datetime
                     exdates.append(datetime(val.year, val.month, val.day, tzinfo=start.tzinfo or LOCAL_TZ))
         except Exception:
             continue
+    if extra_exdates:
+        exdates.extend(extra_exdates)
     occurrences = _occurrences(start, end, rrule_text, exdates, window_start, window_end)
     for occ_start, occ_end in occurrences:
         yield CalendarEvent(
@@ -558,7 +623,7 @@ def _parse_ics_fallback(
     window_start: datetime,
     window_end: datetime,
 ) -> list[CalendarEvent]:
-    events: list[CalendarEvent] = []
+    records = []
     blocks = re.split(r"BEGIN:VEVENT\n", text, flags=re.I)
     for block in blocks[1:]:
         body = block.split("END:VEVENT", 1)[0]
@@ -590,21 +655,47 @@ def _parse_ics_fallback(
             end = start + (timedelta(days=1) if all_day else timedelta(hours=1))
         title = _unescape((props.get("SUMMARY", ({}, "Untitled"))[1] or "Untitled")).strip() or "Untitled"
         uid = (props.get("UID", ({}, f"{source.id}:{title}:{start.isoformat()}"))[1] or "").strip()
-        rrule_text = props.get("RRULE", ({}, ""))[1]
         exdates: list[datetime] = []
         for params, value in extras.get("EXDATE", []):
             for chunk in value.split(","):
                 dt, _ = _parse_dt(chunk, params)
                 if dt is not None:
                     exdates.append(dt)
-        for occ_start, occ_end in _occurrences(start, end, rrule_text, exdates, window_start, window_end):
+        rid_params, rid_raw = props.get("RECURRENCE-ID", ({}, ""))
+        moved_from, _ = _parse_dt(rid_raw, rid_params) if rid_raw else (None, False)
+        records.append(
+            {
+                "props": props,
+                "start": start,
+                "end": end,
+                "all_day": all_day,
+                "title": title,
+                "uid": uid,
+                "exdates": exdates,
+                "moved_from": moved_from,
+                "rrule": props.get("RRULE", ({}, ""))[1],
+            }
+        )
+    overrides: dict[str, list[datetime]] = {}
+    for rec in records:
+        if rec["moved_from"] is not None:
+            overrides.setdefault(rec["uid"], []).append(rec["moved_from"])
+    events: list[CalendarEvent] = []
+    for rec in records:
+        exdates = list(rec["exdates"])
+        if rec["moved_from"] is None:
+            exdates.extend(overrides.get(rec["uid"], []))
+        props = rec["props"]
+        for occ_start, occ_end in _occurrences(
+            rec["start"], rec["end"], rec["rrule"], exdates, window_start, window_end
+        ):
             events.append(
                 CalendarEvent(
-                    uid=f"{uid}:{occ_start.date().isoformat()}",
-                    title=title,
+                    uid=f"{rec['uid']}:{occ_start.date().isoformat()}",
+                    title=rec["title"],
                     start=occ_start,
                     end=occ_end,
-                    all_day=all_day,
+                    all_day=rec["all_day"],
                     source_id=source.id,
                     source_name=source.name,
                     color=source.color,
@@ -613,5 +704,6 @@ def _parse_ics_fallback(
                     url=(props.get("URL", ({}, ""))[1] or "").strip(),
                 )
             )
+    events = _prefer_emoji_copies(events)
     events.sort(key=lambda ev: (ev.start, ev.title.lower()))
     return events
