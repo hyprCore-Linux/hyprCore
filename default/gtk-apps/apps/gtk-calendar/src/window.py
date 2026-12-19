@@ -149,16 +149,24 @@ class CalendarWindow(Gtk.ApplicationWindow):
         paned.set_wide_handle(True)
         paned.set_hexpand(True)
         paned.set_vexpand(True)
-        paned.set_shrink_start_child(False)
+        paned.set_shrink_start_child(True)
         paned.set_shrink_end_child(False)
-        paned.set_resize_start_child(False)
-        paned.set_resize_end_child(True)
-        paned.connect("map", lambda *_: paned.set_position(420))
+        paned.set_resize_start_child(True)
+        paned.set_resize_end_child(False)
+
+        def place_today_pane(*_args) -> None:
+            width = paned.get_width()
+            if width < 500:
+                return
+            paned.set_position(max(360, width - 420))
+
+        paned.connect("map", place_today_pane)
+        paned.connect("notify::width", place_today_pane)
         root.append(paned)
 
         month_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        month_wrap.set_margin_start(8)
-        month_wrap.set_margin_end(12)
+        month_wrap.set_margin_start(12)
+        month_wrap.set_margin_end(8)
         month_wrap.set_margin_top(8)
         month_wrap.set_margin_bottom(8)
         month_wrap.set_hexpand(True)
@@ -188,15 +196,15 @@ class CalendarWindow(Gtk.ApplicationWindow):
         month_wrap.append(self._status)
 
         agenda_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        agenda_wrap.set_margin_start(16)
-        agenda_wrap.set_margin_end(8)
+        agenda_wrap.set_margin_start(8)
+        agenda_wrap.set_margin_end(16)
         agenda_wrap.set_margin_top(16)
         agenda_wrap.set_margin_bottom(12)
         agenda_wrap.set_size_request(340, -1)
         agenda_wrap.set_vexpand(True)
         month_wrap.set_vexpand(True)
-        paned.set_start_child(agenda_wrap)
-        paned.set_end_child(month_wrap)
+        paned.set_start_child(month_wrap)
+        paned.set_end_child(agenda_wrap)
 
         self._agenda_heading = Gtk.Label()
         self._agenda_heading.set_halign(Gtk.Align.START)

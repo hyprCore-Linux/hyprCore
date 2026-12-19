@@ -62,18 +62,31 @@ def client_config(store: Store) -> dict:
     }
 
 
+def _chronicle_token_file() -> Path:
+    return Path.home() / ".config" / "secrets" / "google-calendar-token.json"
+
+
+def _token_candidates() -> list[Path]:
+    paths = [google_token_file(), _chronicle_token_file()]
+    found: list[Path] = []
+    for path in paths:
+        if path.is_file() and path not in found:
+            found.append(path)
+    return found
+
+
 def load_credentials():
     _require_google()
     from google.oauth2.credentials import Credentials
 
-    path = google_token_file()
-    if not path.is_file():
-        return None
-    try:
-        creds = Credentials.from_authorized_user_file(str(path), list(SCOPES))
-    except Exception:
-        return None
-    return creds
+    for path in _token_candidates():
+        try:
+            creds = Credentials.from_authorized_user_file(str(path), list(SCOPES))
+        except Exception:
+            continue
+        if creds and (creds.valid or creds.refresh_token):
+            return creds
+    return None
 
 
 def save_credentials(creds) -> None:
