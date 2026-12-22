@@ -1208,4 +1208,10 @@ fi
 merge_browser_extensions
 merge_gtk_apps
 merge_devtools
+if [[ -d "$PERSONALIZE/cpu-quiet" ]]; then
+	mkdir -p "$INCLUDES/usr/share/hyprcore/cpu-quiet"
+	cp -a "$PERSONALIZE/cpu-quiet/." "$INCLUDES/usr/share/hyprcore/cpu-quiet/"
+	chmod 0755 "$INCLUDES/usr/share/hyprcore/cpu-quiet/cpu-quiet.sh" 2>/dev/null || true
+	_info "staged personalize/cpu-quiet → usr/share/hyprcore/cpu-quiet"
+fi
 _info "done"

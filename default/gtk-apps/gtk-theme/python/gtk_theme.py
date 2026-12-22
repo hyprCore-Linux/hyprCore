@@ -1003,7 +1003,6 @@ def _replace_hypr_assign(text: str, key: str, value: str) -> str:
             out.append(line)
     return "".join(out)
 
-
 def _hypr_key_present(text: str, key: str) -> bool:
     key_eq = f"{key} ="
     key_eq2 = f"{key}="
@@ -2698,10 +2697,6 @@ def present_buttons(
 
     win = Gtk.Window(title="", modal=True, resizable=False, default_width=420)
     style_dialog(win)
-    try:
-        win.add_css_class("dialog-alert")
-    except Exception:
-        pass
     if parent is not None:
         try:
             win.set_transient_for(parent)
@@ -2709,38 +2704,31 @@ def present_buttons(
         except Exception:
             pass
 
-    title_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-    title_label = Gtk.Label(label=title)
-    title_label.add_css_class("dialog-title")
-    title_label.set_wrap(True)
-    title_label.set_xalign(0.0)
-    title_label.set_hexpand(True)
-    title_label.set_halign(Gtk.Align.START)
-    title_label.set_selectable(False)
-    title_bar.append(title_label)
-    close = Gtk.Button.new_from_icon_name("window-close-symbolic")
-    close.add_css_class("flat")
-    close.add_css_class("circular")
-    close.add_css_class("dialog-close")
-    close.set_tooltip_text("Close")
-    close.set_valign(Gtk.Align.START)
-    close.connect("clicked", lambda *_a: win.close())
-    title_bar.append(close)
-    win.set_titlebar(title_bar)
+    header = Gtk.HeaderBar()
+    prepare_headerbar(header)
+    header.set_title_widget(Gtk.Label(label=""))
+    win.set_titlebar(header)
 
     page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     page.add_css_class("dialog-content")
     page.set_margin_start(20)
     page.set_margin_end(20)
-    page.set_margin_top(8)
+    page.set_margin_top(16)
     page.set_margin_bottom(8)
+
+    title_label = Gtk.Label(label=title)
+    title_label.add_css_class("title-2")
+    title_label.set_wrap(True)
+    title_label.set_xalign(0.0)
+    title_label.set_selectable(True)
+    page.append(title_label)
 
     if (detail or "").strip():
         detail_label = Gtk.Label(label=detail)
         detail_label.add_css_class("dialog-detail")
         detail_label.set_wrap(True)
         detail_label.set_xalign(0.0)
-        detail_label.set_selectable(False)
+        detail_label.set_selectable(True)
         detail_label.set_max_width_chars(56)
         page.append(detail_label)
 

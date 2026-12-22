@@ -100,7 +100,14 @@ _install_stack() {
 	if [[ "${with_dev}" -eq 1 ]]; then
 		pkgs+=("hyprland-dev=${HYPRLAND_VER}")
 	fi
+	# Trixie libre2 cannot load Hyprland 0.56; provide a private RE2 first.
+	if [[ -x /usr/local/sbin/hyprcore-hyprland-re2.sh ]]; then
+		/usr/local/sbin/hyprcore-hyprland-re2.sh
+	fi
 	apt-get install -y -t unstable "${pkgs[@]}"
+	if [[ -x /usr/local/sbin/hyprcore-hyprland-re2.sh ]]; then
+		/usr/local/sbin/hyprcore-hyprland-re2.sh
+	fi
 
 	_log "versions:"
 	dpkg -l hyprland hyprpaper xdg-desktop-portal-hyprland hyprland-guiutils hyprpicker hyprlock \
