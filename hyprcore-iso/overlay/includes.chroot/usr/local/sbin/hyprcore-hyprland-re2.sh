@@ -37,7 +37,14 @@ _re2_deb() {
 }
 
 _system_re2_ok() {
-	local bin=""
+	local bin="" sys sym
+	# Hyprland 0.56 needs the string_view FullMatchN ABI. ldd is not enough:
+	# the compositor has cap_sys_nice, so a later rpath can hide a bad system lib.
+	sys="/usr/lib/${MULTIARCH}/libre2.so.11"
+	sym='_ZN3re23RE210FullMatchNESt17basic_string_viewIcSt11char_traitsIcEERKS0_PKPKNS0_3ArgEi'
+	if [[ ! -e "${sys}" ]] || ! grep -aFq "${sym}" "${sys}"; then
+		return 1
+	fi
 	if [[ -x /usr/bin/Hyprland${WRAP_SUFFIX} ]]; then
 		bin=/usr/bin/Hyprland${WRAP_SUFFIX}
 	elif [[ -x /usr/bin/Hyprland ]] && ! grep -q 'hyprcore-hyprland-re2' /usr/bin/Hyprland 2>/dev/null; then
@@ -154,6 +161,25 @@ _wrap_hyprland() {
 	_wrap_bin /usr/bin/hyprctl
 }
 
+_apply_private_loader() {
+	# cap_sys_nice puts Hyprland in secure-execution mode, which ignores
+	# LD_LIBRARY_PATH. The wrapper cannot load the private RE2 that way.
+	local bin="/usr/bin/Hyprland${WRAP_SUFFIX}"
+	[[ -x "${bin}" ]] || bin=/usr/bin/Hyprland
+	[[ -x "${bin}" ]] || return 0
+	if ! command -v patchelf >/dev/null 2>&1; then
+		DEBIAN_FRONTEND=noninteractive apt-get install -y patchelf || {
+			_warn "patchelf is required to load the private RE2"
+			return 1
+		}
+	fi
+	patchelf --set-rpath "${RE2_DIR}" "${bin}"
+	if command -v setcap >/dev/null 2>&1; then
+		setcap cap_sys_nice=ep "${bin}" || _warn "could not restore cap_sys_nice on ${bin}"
+	fi
+	_log "Hyprland rpath ${RE2_DIR}"
+}
+
 _pin_trixie_re2() {
 	# Keep apt from upgrading system libre2 and removing kdenlive.
 	if dpkg-query -W -f='${Version}' libre2-11 2>/dev/null | grep -qx '20240702-3+b1'; then
@@ -178,4 +204,5 @@ _install_private_re2
 _install_provide_pkg
 _pin_trixie_re2
 _wrap_hyprland
+_apply_private_loader
 _log "OK"

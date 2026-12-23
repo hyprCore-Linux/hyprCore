@@ -1,0 +1,4 @@
+# Stable DRM names for Hyprland AQ_DRM_DEVICES. cardN numbers can swap at boot.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]", DRIVERS=="i915", SYMLINK+="dri/intel-igpu"
+SUBSYSTEM=="drm", KERNEL=="card[0-9]", DRIVERS=="xe", SYMLINK+="dri/intel-igpu"
+SUBSYSTEM=="drm", KERNEL=="card[0-9]", DRIVERS=="nvidia", SYMLINK+="dri/nvidia-dgpu"
