@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Stock hyprCore window helper (layout prefs + tab pin helpers).
 
-Named-output parking (HDMI desks, DP portraits, overview grid, Spectros/SORT
-chords) lives in personalize/configs/hypr/window-manager.py and overlays this
-file. Stock hyprland.lua does not bind parking keys; session-start may call
+Named-output parking, overview, and extra chords live in
+personalize/configs/hypr/window-manager.py and overlay this file.
+Stock hyprland.lua does not bind parking keys; session-start may call
 `layout-apply`, and leftover tab helpers may call `tab-select`.
 
 Hyprland 0.56+ with a Lua config requires `hyprctl dispatch` to receive

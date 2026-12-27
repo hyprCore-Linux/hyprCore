@@ -2,7 +2,7 @@
 
 Fullscreen GTK4 screensaver for Wayland (and X11). Covers every connected monitor.
 
-Staged as KvNix personalize service → `/usr/local/lib/hyprcore/services/screensaver/`
+Staged as a personalize service → `/usr/local/lib/hyprcore/services/screensaver/`
 on the ISO (no Dropbox paths).
 
 ## Manual run

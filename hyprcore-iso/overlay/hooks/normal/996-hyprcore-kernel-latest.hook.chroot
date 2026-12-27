@@ -1,6 +1,5 @@
 #!/bin/sh
-# Ensure linux-image/headers metas from Debian 13 trixie-backports (latest 7.x).
-# NVIDIA DKMS freeze removed.
+# Install the pinned sid kernel with matching headers.
 set -e
 
 if [ ! -x /usr/local/sbin/hyprcore-install-kernel-latest.sh ]; then

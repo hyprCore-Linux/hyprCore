@@ -8,7 +8,7 @@
 # Does NOT call systemctl --user in live-build chroot (no user session).
 # Units go under /etc/skel so the Calamares-created user inherits them.
 #
-# Live/workstation: copy this tree to /usr/local/lib/hyprcore/services/screensaver
+# Live/desktop: copy this tree to /usr/local/lib/hyprcore/services/screensaver
 # first, then run ./install.sh (paths never reference Dropbox).
 set -euo pipefail
 

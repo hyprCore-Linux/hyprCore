@@ -24,17 +24,17 @@ if command -v systemctl >/dev/null 2>&1; then
 		2>/dev/null || true
 fi
 
-# Live media ships the personalize tree, including a workstation monitor
-# layout (named 4K outputs). That modeset runs before exec-once, so a
-# machine whose panel is not those outputs stays black and Calamares
-# never appears. Use the default preferred-mode layout for this boot
-# only. /etc/skel still has the workstation file for the installed user.
+# Live media may ship a personalize monitor layout with named outputs.
+# That modeset runs before exec-once, so a machine whose panel is not
+# those outputs stays black and Calamares never appears. Use the default
+# preferred-mode layout for this boot only. /etc/skel still has the
+# installed-system file.
 if grep -qw boot=live /proc/cmdline 2>/dev/null; then
 	_hypr_conf="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 	if [ -d "$_hypr_conf" ] && [ -w "$_hypr_conf" ]; then
 		cat >"$_hypr_conf/monitors.lua" <<'EOF'
 -- Live session. Each connected display uses its preferred mode.
--- The workstation layout stays in /etc/skel for the installed system.
+-- The installed-system layout stays in /etc/skel.
 hl.monitor({
     output = "",
     mode = "preferred",
@@ -47,11 +47,10 @@ fi
 
 # gtk-theme rewrites border/rounding lines on login. If that drops the comma
 # before the next field, Hyprland cannot parse the config on the next boot.
-# The ISO ships the repair on /usr/local/bin; a user copy is only a fallback.
 if [ -x /usr/local/bin/hyprcore-repair-hypr-lua ]; then
 	/usr/local/bin/hyprcore-repair-hypr-lua
 elif [ -x "${HOME:-}/.local/bin/hyprcore-repair-hypr-lua" ]; then
-	"${HOME}/.local/bin/hyprcore-repair-hypr-lua"
+	"${HOME:-}/.local/bin/hyprcore-repair-hypr-lua"
 fi
 
 exec start-hyprland

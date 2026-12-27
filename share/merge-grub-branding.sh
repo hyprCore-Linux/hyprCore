@@ -9,21 +9,22 @@ ISO_ROOT="$REPO_ROOT/hyprcore-iso"
 OVERLAY="$ISO_ROOT/overlay"
 # shellcheck source=hyprcore-personalize.sh
 source "$_here/hyprcore-personalize.sh"
+PERSONALIZE="$(hyprcore_personalize_root "$REPO_ROOT")"
 IMAGES_DEFAULT="$REPO_ROOT/default/images"
-IMAGES_PERSONALIZE="$REPO_ROOT/personalize/images"
+IMAGES_PERSONALIZE="$PERSONALIZE/images"
 
 # Product name (personalize metadata overlays default) — GRUB theme title.
 # Distributor string: default/grub.d/hyprcore-product.cfg, clobbered by
 # personalize/grub.d/hyprcore-product.cfg when that file exists (see
 # merge-personalize-dropins). Overlay includes.chroot always gets the stock
-# default so KvNix builds do not dirty this git tree.
+# default so overlay builds do not dirty this git tree.
 if [[ -r "$REPO_ROOT/default/metadata/debian.env" ]]; then
 	# shellcheck source=/dev/null
 	source "$REPO_ROOT/default/metadata/debian.env"
 fi
-if [[ -r "$REPO_ROOT/personalize/metadata/debian.env" ]]; then
+if [[ -r "$PERSONALIZE/metadata/debian.env" ]]; then
 	# shellcheck source=/dev/null
-	source "$REPO_ROOT/personalize/metadata/debian.env"
+	source "$PERSONALIZE/metadata/debian.env"
 fi
 PRODUCT="${HYPRCORE_PRODUCT_NAME:-hyprCore}"
 
@@ -33,7 +34,7 @@ write_distributor_dropin() {
 	local _allow_pers="${2:-0}"
 	local _out="$_root/etc/default/grub.d/hyprcore-product.cfg"
 	local _src=""
-	local _pers="$REPO_ROOT/personalize/grub.d/hyprcore-product.cfg"
+	local _pers="$PERSONALIZE/grub.d/hyprcore-product.cfg"
 	local _def="$REPO_ROOT/default/grub.d/hyprcore-product.cfg"
 	mkdir -p "$(dirname "$_out")"
 	if [[ "$_allow_pers" == 1 && -f "$_pers" && -s "$_pers" ]]; then

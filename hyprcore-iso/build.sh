@@ -3,12 +3,16 @@
 
 set -euo pipefail
 SCRIPT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_ROOT/.." && pwd)"
 METADATA="$(cd "$SCRIPT_ROOT/../default/metadata" && pwd)"
 # shellcheck source=/dev/null
+source "$REPO_ROOT/share/hyprcore-personalize.sh"
+PERSONALIZE="$(hyprcore_personalize_root "$REPO_ROOT")"
+# shellcheck source=/dev/null
 source "$METADATA/debian.env"
-if [[ -r "$SCRIPT_ROOT/../personalize/metadata/debian.env" ]]; then
+if [[ -r "$PERSONALIZE/metadata/debian.env" ]]; then
   # shellcheck source=/dev/null
-  source "$SCRIPT_ROOT/../personalize/metadata/debian.env"
+  source "$PERSONALIZE/metadata/debian.env"
 fi
 _build_var="${HYPRCORE_BUILD_ROOT_VAR}"
 _staging_sh="$(cd "$SCRIPT_ROOT/../share" && pwd)/hyprcore-build-staging.sh"

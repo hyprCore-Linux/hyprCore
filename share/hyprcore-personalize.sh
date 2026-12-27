@@ -11,6 +11,19 @@ if [[ -n "${HYPRCORE_PERSONALIZE_LIB_LOADED:-}" ]]; then
 fi
 HYPRCORE_PERSONALIZE_LIB_LOADED=1
 
+# Echo the personalize overlay root.
+# HYPRCORE_PERSONALIZE wins when it points at a staged overlay directory.
+# Otherwise use <repo>/personalize.
+# Usage: hyprcore_personalize_root <hyprcore_repo_root>
+hyprcore_personalize_root() {
+	local repo="${1:-}"
+	if [[ -n "${HYPRCORE_PERSONALIZE:-}" && -d "$HYPRCORE_PERSONALIZE" ]]; then
+		printf '%s\n' "$HYPRCORE_PERSONALIZE"
+		return 0
+	fi
+	printf '%s\n' "${repo%/}/personalize"
+}
+
 # Echo absolute path if $1/$2 exists (file).
 _hyprcore_file_if_exists() {
 	local root="$1" rel="$2"

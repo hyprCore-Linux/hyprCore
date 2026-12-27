@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sync monorepo Packages/gtk-apps into hyprCore/default so ISO staging + git
-# trees match the workstation Packages checkout.
+# trees match the Packages checkout.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=linuxos-layout.sh

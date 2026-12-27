@@ -1,8 +1,5 @@
 {
   "layer": "top",
-  "output": [
-    "HDMI-A-1"
-  ],
   "position": "top",
   "height": 42,
   "margin-top": 12,

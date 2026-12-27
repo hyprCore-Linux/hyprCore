@@ -15,8 +15,6 @@ Created by Kevin Hinds
 
 ```bash
 ./start.sh
-# or
-~/DevTools/LinuxOS/build-launch.sh gtk-calendar
 ```
 
 Config lives under `~/.config/gtk-apps/gtk-calendar/` (`config.json`, `google-token.json`). Token and client secret files are mode `0600`.

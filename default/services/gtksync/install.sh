@@ -9,7 +9,7 @@ chmod +x "$ROOT/waybar/gtk-sync-status.sh" "$ROOT/waybar/gtk-sync-menu" 2>/dev/n
 
 mkdir -p /usr/local/bin
 ln -sfn "${ROOT}/waybar/gtk-sync-status.sh" /usr/local/bin/gtk-sync-status
-# KvNix configs/hyprcore/gtk-sync-menu is the centered menu. Keep that copy
+# A personalize overlay may ship a centered gtk-sync menu. Keep that copy
 # when the ISO staged it; otherwise use the stock service script.
 if [[ -f /etc/skel/configs/hyprcore/gtk-sync-menu ]]; then
   cp -a /etc/skel/configs/hyprcore/gtk-sync-menu /usr/local/bin/gtk-sync-menu

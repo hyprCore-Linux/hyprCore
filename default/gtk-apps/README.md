@@ -32,8 +32,8 @@ Refresh after rebuilding the suite (from the gtk-apps source checkout):
 ./syn-to-devices.sh --linuxos ../..
 ```
 
-That script copies the default suite into this tree and KvNix extras into
-`../../KvNix/personalize/gtk-apps/`.
+That script copies the default suite into this tree and overlay extras into
+the sibling personalize `gtk-apps/` tree.
 
 Do **not** put personal settings here — use `personalize/configs/gtk-apps/`.
 Extra / override binaries: drop them in `personalize/gtk-apps/` (same `bin/` +

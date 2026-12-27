@@ -3,7 +3,7 @@
 #
 # Expected siblings of this hyprCore checkout:
 #   ../Packages/gtk-apps
-#   ../KvNix/
+#   optional sibling overlay checkouts
 #
 # ISO setup and syn-to-devices resolve the monorepo root from this layout
 # (parent of hyprCore/, or walk-up from Packages/). No on-disk marker files.

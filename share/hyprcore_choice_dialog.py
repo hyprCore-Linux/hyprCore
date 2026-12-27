@@ -1638,6 +1638,8 @@ def _hypr_monitor_logical_size(mon: dict) -> Tuple[int, int]:
 
     hyprctl reports the mode size (e.g. 3840x2160) even when the output is
     rotated; layer-shell / cursor coords use the post-transform layout box.
+    Scale is applied after rotation so a 2x panel is centered in its logical
+    layout box, not the unscaled mode size.
     """
     w = int(mon.get("width", 0) or 0)
     h = int(mon.get("height", 0) or 0)
@@ -1646,7 +1648,14 @@ def _hypr_monitor_logical_size(mon: dict) -> Tuple[int, int]:
     except Exception:
         transform = 0
     if transform in (1, 3):
-        return h, w
+        w, h = h, w
+    try:
+        scale = float(mon.get("scale", 1) or 1)
+    except Exception:
+        scale = 1.0
+    if scale > 0:
+        w = int(round(w / scale))
+        h = int(round(h / scale))
     return w, h
 
 
@@ -1798,17 +1807,21 @@ def _waybar_geom(mon_name: str) -> tuple[int, int, int, int] | None:
     return None
 
 
-def _waybar_reserved(mon_name: str) -> int:
-    """Pixels from the top of the monitor through the bottom of Waybar.
+def _waybar_reserved(mon_name: str, mon_y: int = 0) -> int:
+    """Pixels from the top of this monitor through the bottom of Waybar.
 
-    Layer-shell top margins start below that reserved strip, so centering has
-    to subtract it or the window sits low by exactly the bar's bottom edge.
+    hyprctl layer coordinates are global. Convert to monitor-local Y so a
+    display whose origin is not 0,0 (HDMI under the side panels) still
+    centers on that screen instead of collapsing to the top.
+    Layer-shell top margins start below that reserved strip, so centering
+    has to subtract it or the window sits low by the bar's bottom edge.
     """
     geom = _waybar_geom(mon_name)
     if geom is None:
         return 0
     _x, y, _w, h = geom
-    return max(0, y + h)
+    local_y = int(y) - int(mon_y or 0)
+    return max(0, local_y + h)
 
 
 def _resolve_layer_monitor(win: Gtk.Window):
@@ -1833,7 +1846,10 @@ def _resolve_layer_monitor(win: Gtk.Window):
             pass
     if hypr is not None:
         mw, mh = _hypr_monitor_logical_size(hypr)
-        reserved = _waybar_reserved(str(hypr.get("name") or ""))
+        reserved = _waybar_reserved(
+            str(hypr.get("name") or ""),
+            int(hypr.get("y", 0) or 0),
+        )
     elif gdk is not None:
         geo = gdk.get_geometry()
         mw, mh = int(geo.width), int(geo.height)
@@ -2080,7 +2096,9 @@ def place_layer_at(win: Gtk.Window, width: int, height: int, left: int, top: int
         win.resize(w, h)
     except Exception:
         pass
-    gdk = _pointer_monitor()
+    gdk, _hypr, _mw, _mh, _reserved = _resolve_layer_monitor(win)
+    if gdk is None:
+        gdk = _pointer_monitor()
     if gdk is not None:
         try:
             GtkLayerShell.set_monitor(win, gdk)
@@ -3394,8 +3412,20 @@ def show_hub(
     mon_geo = mon.get_geometry() if mon is not None else None
     mon_w = int(mon_geo.width) if mon_geo is not None else 1920
     mon_h = int(mon_geo.height) if mon_geo is not None else 1080
-    panel_w = min(1080, max(860, mon_w - 80))
-    final_h = min(740, max(580, mon_h - 80))
+    cur = freeze_click_xy()
+    hypr = _hypr_monitor_at_point(cur[0], cur[1]) if cur is not None else None
+    if hypr is None:
+        try:
+            for candidate in _hypr_json(["hyprctl", "monitors", "-j"]):
+                if candidate.get("focused"):
+                    hypr = candidate
+                    break
+        except Exception:
+            hypr = None
+    if hypr is not None:
+        mon_w, mon_h = _hypr_monitor_logical_size(hypr)
+    panel_w = min(1080, max(860, mon_w - 80), max(1, mon_w))
+    final_h = min(740, max(580, mon_h - 80), max(1, mon_h))
     nav_w = 260
     content_w = max(480, panel_w - nav_w - 1)
 

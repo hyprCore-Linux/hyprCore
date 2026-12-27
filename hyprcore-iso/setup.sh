@@ -7,12 +7,11 @@ set -euo pipefail
 SCRIPT_ROOT="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_ROOT/.." && pwd)"
 METADATA_DEFAULT="$REPO_ROOT/default/metadata"
-PERSONALIZE="$REPO_ROOT/personalize"
-IMAGES_DEFAULT="$REPO_ROOT/default/images"
-IMAGES_PERSONALIZE="$PERSONALIZE/images"
-
 # shellcheck source=/dev/null
 source "$REPO_ROOT/share/hyprcore-personalize.sh"
+PERSONALIZE="$(hyprcore_personalize_root "$REPO_ROOT")"
+IMAGES_DEFAULT="$REPO_ROOT/default/images"
+IMAGES_PERSONALIZE="$PERSONALIZE/images"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/share/linuxos-layout.sh"
 # Monorepo root (parent of hyprCore/) when Packages/ sits beside this checkout.
@@ -191,6 +190,18 @@ if [[ -f "$_merge" ]]; then
   "$_merge" "$BUILD_ROOT/config/includes.chroot" "$IMAGES_DEFAULT" "$IMAGES_PERSONALIZE"
 fi
 
+# merge-calamares copies the stock Calamares lists and would otherwise wipe the
+# regenerated personalize package lists written above.
+if [[ -d "${HYPRCORE_CALAMARES_GEN:-}" ]]; then
+  mkdir -p "$BUILD_ROOT/config/includes.chroot/etc/calamares"
+  shopt -s nullglob
+  for _cal_list in "$HYPRCORE_CALAMARES_GEN"/hyprcore-*.list; do
+    [[ -f "$_cal_list" ]] || continue
+    cp -a "$_cal_list" "$BUILD_ROOT/config/includes.chroot/etc/calamares/"
+  done
+  shopt -u nullglob
+fi
+
 # Core GTK apps from default/gtk-apps → /usr/local/lib/hyprcore/gtk-apps + bin + desktops
 _gtk_apps="$REPO_ROOT/default/gtk-apps"
 if [[ -d "$_gtk_apps/bin" ]]; then
@@ -293,6 +304,10 @@ if [[ -d "$_gtk_apps/bin" ]]; then
       chmod 0755 "$_gtk_lib/gtk-sync/target/release/gtk-sync"
     [[ -x "$_gtk_lib/gtk-sync/target/release/gtk-sync-client" ]] && \
       chmod 0755 "$_gtk_lib/gtk-sync/target/release/gtk-sync-client"
+    if [[ -x "$_gtk_lib/gtk-sync/target/release/gtk-sync-client" ]]; then
+      ln -sfn "../lib/hyprcore/gtk-apps/gtk-sync/target/release/gtk-sync-client" \
+        "$_gtk_bin/gtk-sync-client"
+    fi
     echo "Staged gtk-sync installer next to gtk-files"
   fi
 
@@ -300,7 +315,7 @@ if [[ -d "$_gtk_apps/bin" ]]; then
   # Do not write ~/.config/gtk-apps here; merge-personalize-dropins creates the symlink.
   echo "Staged default/gtk-apps (suite + gtk-theme-editor + gtk-theme data + gtk-sync + MIME defaults) into includes.chroot"
 
-  # Prefer monorepo Packages/gtk-apps overlays so ISO matches the workstation Packages tree.
+  # Prefer monorepo Packages/gtk-apps overlays so the ISO matches the Packages tree.
   if [[ -n "${LINUXOS_PACKAGES:-}" && -d "${LINUXOS_PACKAGES}/gtk-apps" ]]; then
     _pkg_gtk="${LINUXOS_PACKAGES}/gtk-apps"
     if [[ -d "$_pkg_gtk/gtk-theme" ]]; then

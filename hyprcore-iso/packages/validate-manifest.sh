@@ -27,9 +27,12 @@ if [[ -r "$_staging_sh" ]]; then
 	if [[ -r "$METADATA" ]]; then
 		# shellcheck source=/dev/null
 		source "$METADATA"
-		if [[ -r "${BUILD_ROOT}/personalize/metadata/debian.env" ]]; then
+		# shellcheck source=../share/hyprcore-personalize.sh
+		source "${BUILD_ROOT}/share/hyprcore-personalize.sh"
+		_pers="$(hyprcore_personalize_root "$BUILD_ROOT")"
+		if [[ -r "${_pers}/metadata/debian.env" ]]; then
 			# shellcheck source=/dev/null
-			source "${BUILD_ROOT}/personalize/metadata/debian.env"
+			source "${_pers}/metadata/debian.env"
 		fi
 	fi
 	hyprcore_apply_build_staging "${HYPRCORE_BUILD_ROOT:-}"

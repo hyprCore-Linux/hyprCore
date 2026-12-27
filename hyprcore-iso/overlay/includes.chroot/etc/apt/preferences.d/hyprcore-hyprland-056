@@ -1,8 +1,8 @@
-# Pin the hyprCore reference compositor (sid may ship 0.57+).
+# Pin the hyprCore compositor.
 Package: hyprland
-Pin: version 0.56.2+ds-3
+Pin: version 0.57.2+ds-1+b1
 Pin-Priority: 1001
 
 Package: hyprland-dev
-Pin: version 0.56.2+ds-3
+Pin: version 0.57.2+ds-1+b1
 Pin-Priority: 1001

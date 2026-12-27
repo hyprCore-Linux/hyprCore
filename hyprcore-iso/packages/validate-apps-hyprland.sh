@@ -14,6 +14,9 @@ ISO_ROOT="$(cd "${PACKAGES_ROOT}/.." && pwd)"
 BUILD_ROOT="$(cd "${ISO_ROOT}/.." && pwd)"
 # shellcheck source=manifest-lib.sh
 source "${PACKAGES_ROOT}/manifest-lib.sh"
+# shellcheck source=../share/hyprcore-personalize.sh
+source "${BUILD_ROOT}/share/hyprcore-personalize.sh"
+PERSONALIZE="$(hyprcore_personalize_root "$BUILD_ROOT")"
 MANIFEST="${BUILD_ROOT}/default/install-list"
 SMOKE=0
 VERBOSE=0
@@ -164,7 +167,7 @@ else
 	_fail=$((_fail + 1))
 fi
 
-_pers_waybar="$BUILD_ROOT/personalize/configs/waybar"
+_pers_waybar="$PERSONALIZE/configs/waybar"
 if [[ -f "$_pers_waybar/config" ]]; then
 	if grep -q '"custom/power"' "$_pers_waybar/config" 2>/dev/null \
 		&& grep -q 'hyprcore-waybar-click power' "$_pers_waybar/config" 2>/dev/null \
@@ -535,94 +538,9 @@ else
 	_fail=$((_fail + 1))
 fi
 
-_pers_hypr="$BUILD_ROOT/personalize/configs/hypr"
-if [[ -d "$_pers_hypr" ]]; then
+_pers_hypr="$PERSONALIZE/configs/hypr"
+if [[ -d "$_pers_hypr" && -f "$_pers_hypr/window-manager.py" ]]; then
 	_check "window-manager.py (personalize)" "$_pers_hypr/window-manager.py"
-	if grep -qE 'match:class \.\*, match:workspace m\[HDMI-A-1\], float on' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  OK  personalize HDMI workspaces float (Ctrl+Super+Alt+2 slot)"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  HDMI float windowrule in personalize binds-personal.lua"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'def tile_to' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -q 'settiled' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -qE 'window_manager dp-left' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  OK  personalize tiles onto DP-3/DP-4 (Ctrl+Super+Alt Left/Right)"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  DP portrait tiling (tile_to / dp-left) in personalize hypr"
-		_fail=$((_fail + 1))
-	fi
-	if grep -qE 'gapsout:0 0 1080|gaps_out.*1080' "$_pers_hypr/workspaces.lua" "$_pers_hypr/workspaces.conf" 2>/dev/null; then
-		echo "  FAIL  personalize still uses tiled HDMI top-half gapsout"
-		_fail=$((_fail + 1))
-	else
-		echo "  OK  personalize has no HDMI tiled-gap (gapsout 1080)"
-		_ok=$((_ok + 1))
-	fi
-	if grep -q 'bottom-left across, then up' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -q 'floor_y = bottom - win_h' "$_pers_hypr/window-manager.py" 2>/dev/null; then
-		echo "  OK  personalize gtk-photos pack bottom-left then up"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  gtk-photos bottom-left pack in window-manager.py"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'def is_gtk_image' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -q '_spawned_by_photos' "$_pers_hypr/window-manager.py" 2>/dev/null; then
-		echo "  OK  personalize gtk-image grids only from gtk-photos"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  gtk-image photos-grid guard in personalize window-manager.py"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'def is_photos_dialog' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -q 'is_photos_dialog(win) or is_dialog_like' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -qE 'match:modal true, center on' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  OK  personalize gtk-photos dialogs center (not photo grid)"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  gtk-photos dialog centering in personalize hypr"
-		_fail=$((_fail + 1))
-	fi
-	if grep -qE 'window-manager.py watch|\$window_manager watch' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  OK  personalize exec-once window-manager watch"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  window-manager watch in binds-personal.lua"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'overview-fuzzel' "$_pers_hypr/binds-personal.lua" 2>/dev/null \
-		&& grep -q 'def overview_fuzzel' "$_pers_hypr/window-manager.py" 2>/dev/null \
-		&& grep -q 'def overview_adopt_window' "$_pers_hypr/window-manager.py" 2>/dev/null; then
-		echo "  OK  personalize Super overview types into fuzzel and adopts new windows"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  overview-fuzzel / overview_adopt_window in personalize hypr"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'window-manager.py overview' "$_pers_hypr/hyprland.lua" 2>/dev/null; then
-		echo "  OK  personalize Super → window-manager overview"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  Super overview bind in personalize hyprland.lua"
-		_fail=$((_fail + 1))
-	fi
-	if grep -q 'resize_on_border = true' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  OK  personalize resize_on_border (Chrome/float grab edge)"
-		_ok=$((_ok + 1))
-	else
-		echo "  MISSING  resize_on_border in personalize binds-personal.lua"
-		_fail=$((_fail + 1))
-	fi
-	if grep -qE 'match:class \^\(google-chrome.*\), match:float true, border_size 0' "$_pers_hypr/binds-personal.lua" 2>/dev/null; then
-		echo "  FAIL  personalize still strips border on all floating Chrome windows"
-		_fail=$((_fail + 1))
-	else
-		echo "  OK  personalize does not strip all floating Chrome borders"
-		_ok=$((_ok + 1))
-	fi
 fi
 
 _def_hypr="$BUILD_ROOT/default/configs/hypr/hyprland.lua"

@@ -18,6 +18,6 @@ name = "Projects"
 path = "~/Projects"
 
 [[places]]
-name = "SORT"
-path = "~/SORT"
+name = "Documents"
+path = "~/Documents"
 ```

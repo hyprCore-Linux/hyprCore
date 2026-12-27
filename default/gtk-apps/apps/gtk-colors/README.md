@@ -29,10 +29,8 @@ python3 colors.py
 Or via the suite launcher:
 
 ```bash
-~/DevTools/LinuxOS/build-launch.sh gtk-colors
+./start.sh
 ```
-
-Kevin-Launcher shortcut: `ctrl+alt+super+=`
 
 ## License
 

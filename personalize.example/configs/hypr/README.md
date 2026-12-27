@@ -28,7 +28,7 @@ windows in that zone.
 
 ```lua
 -- Optional personalize binds (required by stock hyprland.lua)
-hl.bind("CTRL + ALT + J", hl.dsp.exec_cmd("hyprcore-launch gtk-files /home/$USER/SORT"))
+hl.bind("CTRL + ALT + J", hl.dsp.exec_cmd("hyprcore-launch gtk-files /home/$USER/Documents"))
 hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd("gtk-term"))
 require("workspaces")
 ```

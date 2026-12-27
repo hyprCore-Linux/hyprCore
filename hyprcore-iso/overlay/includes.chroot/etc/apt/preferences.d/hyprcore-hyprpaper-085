@@ -1,3 +1,7 @@
 Package: hyprpaper
-Pin: version 0.8.5-1
+Pin: version 0.8.5-1+b1
+Pin-Priority: 1001
+
+Package: hyprlock
+Pin: version 0.9.7-1+b1
 Pin-Priority: 1001

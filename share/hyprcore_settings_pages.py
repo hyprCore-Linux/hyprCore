@@ -37,6 +37,7 @@ _SCREEN_INI = _SCREEN_DIR / "config.ini"
 _SCREEN_UNIT = "hyprcore-screensaver-idle.service"
 _SCREEN_MODES = (
     ("clock", "Clock"),
+    ("rotate", "Rotate"),
     ("stars", "Stars"),
     ("aurora", "Aurora"),
     ("matrix", "Matrix"),

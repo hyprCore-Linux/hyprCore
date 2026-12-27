@@ -59,7 +59,7 @@ def using_layer_shell() -> bool:
 
 
 def hypr_raise_screensaver() -> bool:
-    """HDMI floats stay above a normal fullscreen window; restack the saver."""
+    """Floating windows can stay above a normal fullscreen window; restack the saver."""
     try:
         clients = json.loads(
             subprocess.check_output(["hyprctl", "-j", "clients"], text=True, timeout=2)

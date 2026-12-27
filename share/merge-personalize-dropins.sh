@@ -215,7 +215,7 @@ _stage_www_tree() {
 		shopt -s dotglob nullglob
 		for item in "$src"/*; do
 			base="$(basename "$item")"
-			# live-build drops .git; KvNix overlay tars it separately. Keep README / .gitkeep / *.example.
+			# live-build drops .git; an overlay can tar it separately. Keep README / .gitkeep / *.example.
 			[[ "$base" == .git ]] && continue
 			if [[ -d "$item" && ! -L "$item" ]]; then
 				mkdir -p "$var_www/$base"
@@ -483,7 +483,7 @@ PY
 
 	# Date, btop, and GTK-Sync can still come from personalize configs.
 	# The settings window (hyprcore-settings and its Python modules) belongs
-	# to this hyprCore tree and is not overwritten from KvNix.
+	# to this hyprCore tree and is not overwritten from a personalize overlay.
 	# Skip hyprcore-waybar-click: that file is a home wrapper.
 	if [[ -d "$dest/hyprcore" ]]; then
 		mkdir -p "$INCLUDES/usr/local/bin" "$INCLUDES/usr/share/hyprcore"
@@ -674,7 +674,7 @@ UNIT
 # ---------------------------------------------------------------------------
 # services
 # ---------------------------------------------------------------------------
-# True for KvNix personalize-server (and any overlay whose live hostname is *-server).
+# True for a server personalize overlay (live hostname ends in -server).
 _is_server_overlay() {
 	local env="${PERSONALIZE:-}/metadata/debian.env"
 	if [[ -f "$env" ]] && grep -qE '^[[:space:]]*HYPRCORE_LIVE_HOSTNAME=.*server' "$env"; then
@@ -815,7 +815,7 @@ _stage_services_from() {
 		rm -rf "$staged"
 		cp -a "$svc_dir" "$staged"
 		chmod 0755 "$staged/install.sh" 2>/dev/null || true
-		# Overlay-only ISO prep (build host). e.g. KvNix apachebringup tars configs/www/.git.
+		# Overlay-only ISO prep (build host). e.g. a server overlay tars configs/www/.git.
 		if [[ -f "$staged/host-stage.sh" ]]; then
 			chmod 0755 "$staged/host-stage.sh"
 			"$staged/host-stage.sh" "$INCLUDES" "${PERSONALIZE:-}" "$staged"
@@ -1112,7 +1112,7 @@ merge_install_scripts() {
 
 # Desktop helper scripts live in configs/devtools and ride with merge_configs
 # to etc/skel/configs/devtools. Only copy a leftover standalone personalize/devtools
-# (or ~/DevTools) when that tree is not already configs/devtools.
+# tree when that tree is not already configs/devtools.
 merge_devtools() {
 	_is_server_overlay && return 0
 	local src="" dest git_tar configs_dt
@@ -1123,10 +1123,6 @@ merge_devtools() {
 	fi
 	if [[ -f "${PERSONALIZE:-}/devtools/navigate.sh" ]]; then
 		src="$(readlink -f "${PERSONALIZE}/devtools")"
-	elif [[ -f "${HOME:-}/configs/devtools/navigate.sh" ]]; then
-		src="$(readlink -f "${HOME}/configs/devtools")"
-	elif [[ -f "${HOME:-}/DevTools/navigate.sh" ]]; then
-		src="${HOME}/DevTools"
 	else
 		return 0
 	fi
@@ -1213,5 +1209,14 @@ if [[ -d "$PERSONALIZE/cpu-quiet" ]]; then
 	cp -a "$PERSONALIZE/cpu-quiet/." "$INCLUDES/usr/share/hyprcore/cpu-quiet/"
 	chmod 0755 "$INCLUDES/usr/share/hyprcore/cpu-quiet/cpu-quiet.sh" 2>/dev/null || true
 	_info "staged personalize/cpu-quiet → usr/share/hyprcore/cpu-quiet"
+fi
+if [[ -d "$PERSONALIZE/system" ]]; then
+	mkdir -p "$INCLUDES/usr/share/hyprcore/system"
+	cp -a "$PERSONALIZE/system/." "$INCLUDES/usr/share/hyprcore/system/"
+	find "$INCLUDES/usr/share/hyprcore/system" -type f -exec chmod 0755 {} +
+	find "$INCLUDES/usr/share/hyprcore/system" -type f \
+		\( -name '*.service' -o -name '*.conf' -o -name '*.sudoers' -o -name '*.png' \) \
+		-exec chmod 0644 {} +
+	_info "staged personalize/system → usr/share/hyprcore/system"
 fi
 _info "done"

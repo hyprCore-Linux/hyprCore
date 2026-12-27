@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build this folder and install it into the hyprCore / KvNix trees for the next ISO.
+# Build this folder and install it into the hyprCore tree for the next ISO.
 # Rust, Python, and Meson are picked from the folder. Flags: --local  --no-local
 set -euo pipefail
 APP_ROOT="$(cd "$(dirname "$0")" && pwd)"
