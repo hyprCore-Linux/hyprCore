@@ -416,7 +416,7 @@ For pipeline detail, customization map, and live↔recipe sync surfaces, see [IS
 
 Tooling is **Debian `live-build` (`lb config` / `lb build`)**, not a hand-rolled `mkisofs` recipe. Output is an **iso-hybrid** (BIOS GRUB + UEFI GRUB).
 
-Default build tree (outside the repo): `~/hyprcore-build-iso` — holds a built `live-image-amd64.hybrid.iso` (~2.1 GB).
+Default build tree (outside the repo): `/var/tmp/hyprcore-build-$USER`. The finished ISO is copied to `~/hyprcore.iso` (or `~/<product>.iso` when a personalize overlay sets `HYPRCORE_PRODUCT_NAME`).
 
 ### Top-level layout
 
@@ -714,7 +714,7 @@ Keep these consistent together:
          │
          ▼
    squashfs + hybrid ISO
-   (~/hyprcore-build-iso/live-image-amd64.hybrid.iso)
+   (~/hyprcore.iso)
          │
          ▼ (on target, Calamares)
    unpack slim live → apt server/desktop → Desktop or Server profile
