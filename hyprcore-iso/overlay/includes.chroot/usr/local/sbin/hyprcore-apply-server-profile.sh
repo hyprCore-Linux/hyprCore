@@ -79,16 +79,25 @@ rm -f /etc/lightdm/lightdm.conf.d/50-hyprcore-live-autologin.conf \
 	/etc/lightdm/lightdm.conf.d/88-hyprcore-hyprland-session.conf \
 	/etc/lightdm/lightdm.conf.d/10-hyprcore-lightdm-debug.conf 2>/dev/null || true
 
-# Desktop-only services (Remux / Screensaver / gtk-sync / Active-User). Keep hostreporter.
+# Desktop-only services. Keep hostreporter, powersaver, and CPU TDP.
 rm -rf /usr/local/lib/hyprcore/services/screensaver \
 	/usr/local/lib/hyprcore/services/gtksync \
 	/usr/local/lib/hyprcore/services/remux \
 	/usr/local/lib/hyprcore/services/activeuser \
-	/usr/local/lib/hyprcore/services/ydotoolremote 2>/dev/null || true
+	/usr/local/lib/hyprcore/services/ydotoolremote \
+	/usr/local/lib/hyprcore/services/usbinput \
+	/usr/local/lib/hyprcore/services/hyprspace 2>/dev/null || true
 rm -f /etc/systemd/system/remux.service \
-	/etc/systemd/system/multi-user.target.wants/remux.service 2>/dev/null || true
+	/etc/systemd/system/multi-user.target.wants/remux.service \
+	/etc/systemd/system/reset-usb-keyboards.service \
+	/etc/systemd/system/multi-user.target.wants/reset-usb-keyboards.service \
+	/etc/sudoers.d/usb-input-reattach \
+	/usr/local/sbin/usb-input-reattach \
+	/usr/local/sbin/reset-usb-keyboards \
+	/usr/local/bin/hyprcore-ensure-hyprspace \
+	/usr/local/bin/hyprcore-fix-hyprspace-now 2>/dev/null || true
 if command -v systemctl >/dev/null 2>&1; then
-	systemctl disable --now remux.service 2>/dev/null || true
+	systemctl disable --now remux.service reset-usb-keyboards.service 2>/dev/null || true
 fi
 
 # Remove staged Desktop session / gtk-apps helpers (not apt packages).
@@ -98,8 +107,6 @@ rm -rf /usr/local/lib/hyprcore/gtk-apps \
 	/usr/lib/x86_64-linux-gnu/hyprland/plugins \
 	/usr/lib/hyprland/plugins \
 	/usr/local/lib/hyprland/plugins \
-	/usr/share/hyprcore/hyprframes \
-	/usr/src/hyprcore/hyprframes \
 	/usr/share/hyprcore/hyprbars \
 	/usr/src/hyprcore/hyprbars 2>/dev/null || true
 rm -f /usr/local/bin/gtk-* \

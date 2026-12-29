@@ -19,6 +19,7 @@ from . import google_api
 from .ics import load_ics_source, normalize_ics_url
 from .models import LOCAL_TZ, CalendarEvent, CalendarSource, as_local, _clock
 from .paths import cache_dir
+from .print_job import calendar_text, print_calendar
 from .store import Store
 
 
@@ -94,6 +95,7 @@ class CalendarWindow(Gtk.ApplicationWindow):
                 "Sign in to Google Calendar or add .ics files and webcal URLs."
             ),
         )
+        self._install_print_action()
         # Center content title (month/week); left brand stays "GTK Calendar".
         self._title = getattr(self, "_gtk_theme_content_label", None) or Gtk.Label(
             label="Calendar"
@@ -227,6 +229,27 @@ class CalendarWindow(Gtk.ApplicationWindow):
         self._load_cached_sync()
         self.refresh_async()
         GLib.timeout_add_seconds(30, self._tick_now)
+
+    def _install_print_action(self) -> None:
+        action = Gio.SimpleAction.new("print", None)
+        action.connect("activate", lambda *_: self._print_view())
+        self.add_action(action)
+        app = self.get_application()
+        if app is not None:
+            app.set_accels_for_action("win.print", ["<Primary>p"])
+        menu = getattr(self, "_gtk_theme_menu", None)
+        if menu is not None:
+            file_menu = Gio.Menu()
+            file_menu.append("Print…", "win.print")
+            item = Gio.MenuItem.new("File", None)
+            item.set_submenu(file_menu)
+            menu.insert_item(0, item)
+
+    def _print_view(self) -> None:
+        names = WEEKDAY_SUN if self.store.week_start == "sunday" else WEEKDAY_MON
+        title = self._title.get_label() or "Calendar"
+        body = calendar_text(title, self._visible_cells(), self._events_by_day, names)
+        print_calendar(self, title, body)
 
     def _apply_app_css(self, profile) -> None:
         surface = profile.surface_hex()

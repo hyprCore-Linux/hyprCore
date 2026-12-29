@@ -198,7 +198,7 @@ def _installed_plugins() -> list[dict[str, str]]:
             continue
         for path in sorted(directory.glob("*.so")):
             key = _plugin_key(path)
-            if not key or key in found or key in {"hyprbars", "hyprframes", "hyprspace", "hyprtabs"}:
+            if not key or key in found or key in {"hyprbars", "hyprspace", "hyprtabs"}:
                 continue
             title, desc = _PLUGIN_COPY.get(key, ("", ""))
             if not title:

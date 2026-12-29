@@ -1210,13 +1210,4 @@ if [[ -d "$PERSONALIZE/cpu-quiet" ]]; then
 	chmod 0755 "$INCLUDES/usr/share/hyprcore/cpu-quiet/cpu-quiet.sh" 2>/dev/null || true
 	_info "staged personalize/cpu-quiet → usr/share/hyprcore/cpu-quiet"
 fi
-if [[ -d "$PERSONALIZE/system" ]]; then
-	mkdir -p "$INCLUDES/usr/share/hyprcore/system"
-	cp -a "$PERSONALIZE/system/." "$INCLUDES/usr/share/hyprcore/system/"
-	find "$INCLUDES/usr/share/hyprcore/system" -type f -exec chmod 0755 {} +
-	find "$INCLUDES/usr/share/hyprcore/system" -type f \
-		\( -name '*.service' -o -name '*.conf' -o -name '*.sudoers' -o -name '*.png' \) \
-		-exec chmod 0644 {} +
-	_info "staged personalize/system → usr/share/hyprcore/system"
-fi
 _info "done"

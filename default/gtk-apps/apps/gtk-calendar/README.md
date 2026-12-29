@@ -10,6 +10,7 @@ Created by Kevin Hinds
 - **Sign in with Google** (Calendar API, read-only) — choose which calendars to show
 - Add **.ics** files or subscription URLs (Google “secret iCal address”, Outlook, Fastmail, etc.)
 - Shared suite **Profile** theme menu (hamburger) via `gtk-theme`
+- Print the current month or week, including events (`Ctrl+P`)
 
 ## Run
 
