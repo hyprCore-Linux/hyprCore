@@ -3352,6 +3352,7 @@ def attach_profile_menu(
     # Left = brand; center = open document/media (via set_reveal_content_title).
     window._gtk_theme_title_label = title_label  # type: ignore[attr-defined]
     window._gtk_theme_content_label = content_label  # type: ignore[attr-defined]
+    window._gtk_theme_menu = menu  # type: ignore[attr-defined]
 
     # Pack controls after the current call stack so callers can pack_start
     # permanent toolbar buttons first (calendar prev/next, etc.).
