@@ -90,4 +90,6 @@ _install_stack() {
 }
 
 _install_stack "${1:-}"
+# Match -dev and i386 packages to the libraries this step took from sid.
+/usr/local/sbin/hyprcore-pin-sid-sources.sh
 _log "OK."

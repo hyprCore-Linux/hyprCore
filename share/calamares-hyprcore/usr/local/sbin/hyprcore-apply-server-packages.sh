@@ -33,6 +33,13 @@ for pkg in "${_pkgs[@]}"; do
 	if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q ' install ok installed'; then
 		continue
 	fi
+	# One name that apt no longer has would fail the whole transaction, and
+	# Calamares would stop before the bootloader is installed.
+	_policy="$(apt-cache policy "$pkg" 2>/dev/null || true)"
+	if ! grep -q '^  Candidate: [^(]' <<<"$_policy"; then
+		echo "[hyprcore-server-pkgs] WARNING: skipping $pkg (not available from apt)" >&2
+		continue
+	fi
 	_to_install+=("$pkg")
 done
 

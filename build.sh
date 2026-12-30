@@ -285,6 +285,27 @@ regen_package_lists() {
 	rm -f "${CALAMARES_GEN}/hyprcore-desktop-purge.list"
 }
 
+# An initramfs without storage drivers still builds cleanly, but the ISO cannot
+# find its own USB stick and the installed system cannot find an NVMe disk.
+check_live_initramfs() {
+	local live="$1/binary/live" img contents mod found=0
+	if ! command -v lsinitramfs >/dev/null 2>&1; then
+		_warn "lsinitramfs not found (initramfs-tools-core) — live initramfs not checked."
+		return 0
+	fi
+	for img in "$live"/initrd.img-*; do
+		[[ -f "$img" ]] || continue
+		found=1
+		contents="$(lsinitramfs "$img")" || _die "Cannot read ${img}"
+		for mod in usb-storage uas sd_mod nvme ahci squashfs overlay; do
+			grep -qE "/${mod}\\.ko(\\.|$)" <<<"$contents" \
+				|| _die "$(basename "$img") has no ${mod} driver — this ISO would not boot. Not copied to ${HOME}."
+		done
+	done
+	[[ "$found" == 1 ]] || _die "No live initramfs in ${live}"
+	_ok "Live initramfs has the storage and live-boot drivers."
+}
+
 main() {
 	local full_clean=0
 	local lists_only=0
@@ -423,6 +444,7 @@ main() {
 	_info "Running build.sh …"
 	( cd "$ISO_DIR" && ./build.sh )
 	_ok "build.sh finished."
+	check_live_initramfs "$build_root"
 
 	_msg ""
 	_ok "${_bold}${PROFILE}${_reset} build complete."

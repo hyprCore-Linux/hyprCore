@@ -28,6 +28,8 @@ for _sbin in \
   "$TARGET/usr/local/sbin/hyprcore-install-hyprland-backports.sh" \
   "$TARGET/usr/local/sbin/hyprcore-hyprland-re2.sh" \
   "$TARGET/usr/local/sbin/hyprcore-install-kernel-latest.sh" \
+  "$TARGET/usr/local/sbin/hyprcore-pin-sid-sources.sh" \
+  "$TARGET/usr/local/sbin/hyprcore-run-addon.sh" \
   "$TARGET/usr/local/sbin/hyprcore-apply-server-profile.sh"; do
   if [[ -f "$_sbin" ]]; then
     chmod 0755 "$_sbin"

@@ -44,6 +44,13 @@ for pkg in "${_pkgs[@]}"; do
 	if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q ' install ok installed'; then
 		continue
 	fi
+	# One name that apt no longer has would fail the whole transaction, and
+	# Calamares would stop before the bootloader is installed.
+	_policy="$(apt-cache policy "$pkg" 2>/dev/null || true)"
+	if ! grep -q '^  Candidate: [^(]' <<<"$_policy"; then
+		echo "[hyprcore-desktop] WARNING: skipping $pkg (not available from apt)" >&2
+		continue
+	fi
 	_to_install+=("$pkg")
 done
 
@@ -51,7 +58,15 @@ if ((${#_to_install[@]} > 0)); then
 	echo "[hyprcore-desktop] Installing ${#_to_install[@]} packages (no Recommends)…"
 	# kdenlive Depends KF6/Breeze; kio6 Recommends systemsettings and
 	# purpose Recommends kdeconnect — skip those Plasma extras.
-	apt-get install -y --no-install-recommends "${_to_install[@]}"
+	if ! apt-get install -y --no-install-recommends "${_to_install[@]}"; then
+		# Do not leave a disk without a bootloader over one bad dependency.
+		echo "[hyprcore-desktop] WARNING: combined install failed; installing one at a time" >&2
+		_failed=()
+		for pkg in "${_to_install[@]}"; do
+			apt-get install -y --no-install-recommends "$pkg" || _failed+=("$pkg")
+		done
+		((${#_failed[@]} == 0)) || echo "[hyprcore-desktop] WARNING: not installed: ${_failed[*]}" >&2
+	fi
 else
 	echo "[hyprcore-desktop] All listed packages already installed (or deferred to hooks)."
 fi

@@ -1055,7 +1055,7 @@ import sys
 from pathlib import Path
 conf, cmd = Path(sys.argv[1]), sys.argv[2]
 text = conf.read_text()
-needle = '    - command: "/usr/share/hyprcore/install-google-chrome.sh"\n'
+needle = '    - command: "/usr/local/sbin/hyprcore-run-addon.sh /usr/share/hyprcore/install-google-chrome.sh"\n'
 line = f'    - command: "{cmd}"\n'
 if line in text:
     raise SystemExit(0)
@@ -1100,7 +1100,7 @@ merge_install_scripts() {
 		for f in "${staged[@]}"; do
 			[[ -f "$f" ]] || continue
 			base="$(basename "$f")"
-			_calamares_append_install_cmd "$conf" "/usr/share/hyprcore/personalize-install/$base" "$base"
+			_calamares_append_install_cmd "$conf" "/usr/local/sbin/hyprcore-run-addon.sh /usr/share/hyprcore/personalize-install/$base" "$base"
 			count=$((count + 1))
 		done
 	fi

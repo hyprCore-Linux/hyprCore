@@ -7,6 +7,7 @@ set -euo pipefail
 KERNEL_VER="${HYPRCORE_KERNEL_VER:-7.3.10+deb14-amd64}"
 KERNEL_PKG_VER="${HYPRCORE_KERNEL_PKG_VER:-7.3.10-1}"
 SNAPSHOT="${HYPRCORE_SID_SNAPSHOT:-20261223T120000Z}"
+DRACUT_INSTALL_VER="${HYPRCORE_DRACUT_INSTALL_VER:-113-7}"
 
 _log() { printf '[hyprcore-kernel] %s\n' "$*"; }
 
@@ -42,6 +43,16 @@ EOF
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 
+# The sid kernel headers upgrade libc6 to 2.44. With that libc, trixie's
+# dracut-install 106 finds nothing when initramfs-tools asks for a whole driver
+# directory, and still exits 0. The initramfs then has no USB, NVMe, SATA or MMC
+# storage drivers and cannot boot. Upgrade it before the kernel is installed.
+_have="$(dpkg-query -W -f='${Version}' dracut-install 2>/dev/null || true)"
+if [[ -z "$_have" ]] || dpkg --compare-versions "$_have" lt "$DRACUT_INSTALL_VER"; then
+	_log "install dracut-install ${DRACUT_INSTALL_VER} (was ${_have:-not installed})"
+	apt-get install -y --no-install-recommends "dracut-install=${DRACUT_INSTALL_VER}"
+fi
+
 _log "install linux-image-${KERNEL_VER} + headers ${KERNEL_PKG_VER} from snapshot ${SNAPSHOT}"
 apt-get install -y -t unstable \
 	"linux-image-${KERNEL_VER}=${KERNEL_PKG_VER}" \
@@ -69,4 +80,6 @@ _log "versions:"
 dpkg -l "linux-image-${KERNEL_VER}" "linux-headers-${KERNEL_VER}" linux-image-amd64 linux-headers-amd64 2>/dev/null \
 	| awk '/^ii/{print "  "$2" "$3}'
 ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/|  |'
+# Match -dev and i386 packages to the libraries this step took from sid.
+/usr/local/sbin/hyprcore-pin-sid-sources.sh
 _log "OK."
