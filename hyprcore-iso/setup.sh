@@ -384,6 +384,41 @@ if [[ -x "$_merge_dropins" || -f "$_merge_dropins" ]]; then
   "$_merge_dropins" "$BUILD_ROOT/config/includes.chroot" "$PERSONALIZE"
 fi
 
+# The LightDM greeter shows default-user-image, because it runs as the lightdm
+# user and usually cannot read ~/.face. Build that image from the face the
+# personalize links.json copies to ~/.face, so the login screen matches it.
+_face_skel="$BUILD_ROOT/config/includes.chroot/etc/skel"
+_face_src=""
+if [[ -f "$_face_skel/configs/links.json" ]]; then
+  _face_src="$(python3 - "$_face_skel/configs/links.json" "$_face_skel/configs" <<'PY'
+import json, sys
+from pathlib import Path
+links, configs = Path(sys.argv[1]), Path(sys.argv[2])
+for entry in json.loads(links.read_text()).get("links", []):
+    if entry.get("to") == ".face" and (configs / entry["from"]).is_file():
+        print(configs / entry["from"])
+        break
+PY
+)"
+fi
+[[ -n "$_face_src" ]] || _face_src="$_face_skel/.face"
+if [[ -f "$_face_src" ]]; then
+  _face_dest="$BUILD_ROOT/config/includes.chroot/usr/share/pixmaps/hyprcore-greeter-user.png"
+  mkdir -p "$(dirname "$_face_dest")" "$_face_skel"
+  if command -v convert >/dev/null 2>&1; then
+    convert "$_face_src" -resize '512x512>' PNG:"$_face_dest"
+    convert "$_face_src" PNG:"$_face_skel/.face"
+    convert "$_face_src" -resize '96x96^' -gravity center -extent 96x96 PNG:"$_face_skel/.face.icon"
+  else
+    echo "warning: ImageMagick convert not found; copying the user face as-is." >&2
+    cp -a "$_face_src" "$_face_dest"
+    cp -a "$_face_src" "$_face_skel/.face"
+    cp -a "$_face_src" "$_face_skel/.face.icon"
+  fi
+  chmod 0644 "$_face_dest" "$_face_skel/.face" "$_face_skel/.face.icon"
+  echo "LightDM user image ← ${_face_src#"$BUILD_ROOT/config/includes.chroot"}"
+fi
+
 for f in "$OVERLAY"/hooks/normal/*.hook.chroot "$OVERLAY"/hooks/normal/*.hook.binary; do
   [[ -f "$f" ]] || continue
   cp -a "$f" config/hooks/normal/
