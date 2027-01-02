@@ -21,8 +21,11 @@
 }
 
 window#waybar {
-  background-color: transparent;
+  background-color: rgba(0, 0, 0, 0);
+  background-image: none;
   color: @wb_fg;
+  border: none;
+  box-shadow: none;
 }
 
 .modules-left,

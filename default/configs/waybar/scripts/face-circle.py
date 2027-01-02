@@ -38,12 +38,19 @@ def _hex_rgba(value: str, alpha: float = 1.0) -> tuple[float, float, float, floa
 
 
 def _ring_color() -> str:
-    css = Path.home() / ".config" / "waybar" / "style.css"
-    if css.is_file():
-        text = css.read_text(encoding="utf-8", errors="replace")
-        m = re.search(r"@define-color\s+wb_fg\s+([^;]+);", text)
-        if m:
-            return m.group(1).strip()
+    # Host theme colors live in theme-vars.css; style.css only imports them.
+    for root in (
+        Path.home() / ".config" / "waybar",
+        Path.home() / "configs" / "waybar",
+    ):
+        for name in ("theme-vars.css", "style.css"):
+            path = root / name
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"@define-color\s+wb_fg\s+([^;]+);", text)
+            if m:
+                return m.group(1).strip()
     return "#ebdbb2"
 
 

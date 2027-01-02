@@ -32,12 +32,32 @@ def _hex_rgba(value: str, alpha: float = 1.0) -> tuple[float, float, float, floa
     return 0.92, 0.86, 0.70, alpha
 
 
+def _waybar_css_text() -> str:
+    """style.css imports theme-vars.css; the color defines live in the host vars file."""
+    chunks: list[str] = []
+    seen: set[Path] = set()
+    for root in (
+        Path.home() / ".config" / "waybar",
+        Path.home() / "configs" / "waybar",
+    ):
+        for name in ("theme-vars.css", "style.css"):
+            path = root / name
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            if resolved in seen or not path.is_file():
+                continue
+            seen.add(resolved)
+            chunks.append(path.read_text(encoding="utf-8", errors="replace"))
+    return "\n".join(chunks)
+
+
 def _waybar_colors() -> tuple[str, str]:
     fg, dim = "#ebdbb2", "#aea387"
-    css = Path.home() / ".config" / "waybar" / "style.css"
-    if not css.is_file():
+    text = _waybar_css_text()
+    if not text:
         return fg, dim
-    text = css.read_text(encoding="utf-8", errors="replace")
 
     def grab(name: str, default: str) -> str:
         m = re.search(rf"@define-color\s+{re.escape(name)}\s+([^;]+);", text)

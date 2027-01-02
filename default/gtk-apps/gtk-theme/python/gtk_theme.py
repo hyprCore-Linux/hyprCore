@@ -53,6 +53,78 @@ def _hostname() -> str:
     return host or os.environ.get("HOSTNAME") or "unknown"
 
 
+def _configs_git_root() -> Path:
+    configs = Path.home() / "configs"
+    if configs.is_dir():
+        return configs
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+
+
+def _host_css_dir() -> Path:
+    return _configs_git_root() / _hostname()
+
+
+def _strip_css_markers(existing: str, begin: str, end: str) -> str:
+    start = existing.find(begin)
+    end_pos = existing.find(end)
+    if start >= 0 and end_pos >= 0:
+        end_pos += len(end)
+        out = existing[:start].rstrip()
+        after = existing[end_pos:].strip()
+        if after:
+            out = f"{out}\n\n{after}" if out else after
+        return out + ("\n" if out else "")
+    return existing
+
+
+def _ensure_css_import(existing: str, import_line: str, at_top: bool) -> str:
+    lines = [line for line in existing.splitlines() if line.strip() != import_line]
+    body = "\n".join(lines).strip()
+    if at_top:
+        return f"{import_line}\n\n{body}\n" if body else f"{import_line}\n"
+    return f"{body}\n\n{import_line}\n" if body else f"{import_line}\n"
+
+
+def _ensure_relative_symlink(link: Path, target: Path) -> None:
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        start = link.parent.resolve()
+        dest = target.resolve() if target.exists() else target
+        rel = Path(os.path.relpath(dest, start=start))
+    except (OSError, ValueError):
+        rel = target
+    if link.is_symlink() or link.exists():
+        try:
+            if link.is_symlink() and Path(os.readlink(link)) == rel:
+                return
+        except OSError:
+            pass
+        try:
+            link.unlink()
+        except OSError:
+            return
+    try:
+        link.symlink_to(rel)
+    except OSError:
+        pass
+
+
+def _write_host_gtk_css(ver: str, block: str) -> None:
+    host_path = _host_css_dir() / ver / "gtk.css"
+    host_path.parent.mkdir(parents=True, exist_ok=True)
+    host_path.write_text(block.rstrip() + "\n", encoding="utf-8")
+    xdg = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+    shared_dir = xdg / ver
+    shared_dir.mkdir(parents=True, exist_ok=True)
+    shared = shared_dir / "gtk.css"
+    existing = shared.read_text(encoding="utf-8") if shared.is_file() else ""
+    stripped = _strip_css_markers(existing, _GTK_USER_CSS_BEGIN, _GTK_USER_CSS_END)
+    loader = _ensure_css_import(stripped, '@import url("host.css");', True)
+    if loader != existing:
+        shared.write_text(loader, encoding="utf-8")
+    _ensure_relative_symlink(shared_dir / "host.css", host_path)
+
+
 def _host_theme_dir() -> Path:
     return _THEME_DIR / _hostname()
 
@@ -200,9 +272,14 @@ class Profile:
     border_active: Optional[tuple[str, str]] = None
     border_inactive: Optional[tuple[str, str]] = None
     chrome: WindowChrome = field(default_factory=WindowChrome)
+    glass_text: Optional[str] = None
 
     def is_dark(self) -> bool:
         return _relative_luminance(self.background) < 0.45
+
+    def glass_text_hex(self) -> str:
+        """Waybar and Settings text. Defaults to white so glass stays readable."""
+        return _normalize_hex(self.glass_text) or "#ffffff"
 
     def surface_hex(self) -> str:
         return _mix_hex(self.background, self.foreground, 0.10)
@@ -278,6 +355,7 @@ def builtin_profiles() -> list[Profile]:
                 foreground=p["foreground"],
                 background=p["background"],
                 palette=tuple(p["palette"]),
+                glass_text=p.get("glass_text") or None,
             )
             for p in data
         ]
@@ -317,6 +395,7 @@ def _load_custom_profiles() -> list[Profile]:
                     border_active=_parse_stops(p.get("border_active")),
                     border_inactive=_parse_stops(p.get("border_inactive")),
                     chrome=_parse_chrome(p.get("chrome")),
+                    glass_text=p.get("glass_text") or None,
                 )
             )
         except (KeyError, TypeError):
@@ -1166,7 +1245,7 @@ def sync_shell_chrome(profile: Optional[Profile] = None) -> bool:
     accent = profile.accent()
     i0, i1 = profile.border_inactive_stops()
     chrome = profile.chrome
-    _sync_waybar_style(bg, fg, border, surface, i0, i1)
+    _sync_waybar_style(bg, fg, border, surface, i0, i1, profile.glass_text_hex())
     _sync_mako_colors(bg, fg, border, surface)
     # Fuzzel chrome matches window inactive border + Hypr rounding.
     _sync_fuzzel_colors(bg, fg, i0, surface, accent, chrome.border_size, chrome.rounding)
@@ -1346,11 +1425,12 @@ def _system_dialog_css(profile: Profile) -> str:
 @define-color accent_color {accent};
 @define-color blue_3 {accent};
 
-/* Exclude DING desktop window — opaque chrome would cover the wallpaper */
-window:not(.desktopwindow),
-window.background:not(.desktopwindow),
+/* Exclude DING desktop window — opaque chrome would cover the wallpaper.
+   Waybar is a GTK window too; an opaque fill here squares off the capsules. */
+window:not(.desktopwindow):not(#waybar),
+window.background:not(.desktopwindow):not(#waybar),
 dialog, messagedialog,
-.background:not(.desktopwindow) {{
+.background:not(.desktopwindow):not(#waybar) {{
   background-color: {bg};
   background-image: none;
   color: {fg};
@@ -1358,6 +1438,12 @@ dialog, messagedialog,
 window.desktopwindow, window.desktopwindow.background {{
   background-color: transparent;
   background-image: none;
+}}
+window#waybar, window#waybar.background {{
+  background-color: rgba(0, 0, 0, 0);
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }}
 headerbar, headerbar.default-decoration, .titlebar,
 headerbar:backdrop, .titlebar:backdrop {{
@@ -1592,13 +1678,8 @@ def _sync_gtk_user_css(profile: Profile) -> None:
             d.mkdir(parents=True, exist_ok=True)
         except OSError:
             continue
-        path = d / "gtk.css"
         try:
-            existing = path.read_text(encoding="utf-8") if path.is_file() else ""
-        except OSError:
-            existing = ""
-        try:
-            path.write_text(_upsert_managed_css_block(existing, block), encoding="utf-8")
+            _write_host_gtk_css(ver, block)
         except OSError:
             pass
         settings = d / "settings.ini"
@@ -2215,11 +2296,9 @@ def _promote_waybar_hardcoded_to_vars(css: str) -> str:
         trimmed = bare.strip()
         indent = bare[: len(bare) - len(bare.lstrip())]
         if trimmed in ("color: #f5f5f5;", "color: #ffffff;"):
-            out.append(f"{indent}color: @wb_fg;{nl or chr(10)}")
-        elif trimmed == "color: #cccccc;":
-            out.append(f"{indent}color: @wb_muted;{nl or chr(10)}")
-        elif trimmed == "color: #888888;":
-            out.append(f"{indent}color: @wb_dim;{nl or chr(10)}")
+            out.append(f"{indent}color: @wb_text;{nl or chr(10)}")
+        elif trimmed in ("color: #cccccc;", "color: #888888;"):
+            out.append(f"{indent}color: @wb_text;{nl or chr(10)}")
         elif (
             trimmed.startswith("background: #2e2e2e")
             or trimmed.startswith("background-color: #2e2e2e")
@@ -2321,15 +2400,18 @@ def _css_rgba(hex_color: str, alpha: float) -> str:
 
 
 def _waybar_vars_block(
-    fg: str, bg: str, surface: str, inactive0: str, inactive1: str
+    fg: str, bg: str, surface: str, inactive0: str, inactive1: str, text: str = "#ffffff"
 ) -> str:
-    dim = _mix_hex(fg, surface, 0.35)
-    muted = _mix_hex(fg, surface, 0.15)
+    # Glass text stays one theme color. Dim/muted used to grey the bar out.
+    text = _normalize_hex(text) or "#ffffff"
+    dim = text
+    muted = text
     hover = _css_rgba(surface, 0.45)
     return f"""{_WAYBAR_VARS_BEGIN}
 @define-color wb_fg {fg};
 @define-color wb_bg {bg};
 @define-color wb_surface {surface};
+@define-color wb_text {text};
 @define-color wb_dim {dim};
 @define-color wb_muted {muted};
 @define-color wb_inactive0 {inactive0};
@@ -2346,6 +2428,7 @@ def _waybar_gtk_color_refs(css: str) -> str:
         ("var(--wb-fg)", "@wb_fg"),
         ("var(--wb-bg)", "@wb_bg"),
         ("var(--wb-surface)", "@wb_surface"),
+        ("var(--wb-text)", "@wb_text"),
         ("var(--wb-dim)", "@wb_dim"),
         ("var(--wb-muted)", "@wb_muted"),
         ("var(--wb-inactive0)", "@wb_inactive0"),
@@ -2357,37 +2440,36 @@ def _waybar_gtk_color_refs(css: str) -> str:
 
 
 def _sync_waybar_style(
-    bg: str, fg: str, border: str, surface: str, inactive0: str, inactive1: str
+    bg: str,
+    fg: str,
+    border: str,
+    surface: str,
+    inactive0: str,
+    inactive1: str,
+    text: str = "#ffffff",
 ) -> None:
     del border  # window chrome uses inactive gradient, not the GTK border token
     paths = _all_existing_configs("waybar/style.css")
     if not paths:
         return
-    block = _waybar_vars_block(fg, bg, surface, inactive0, inactive1)
+    block = _waybar_vars_block(fg, bg, surface, inactive0, inactive1, text)
+    host_vars = _host_css_dir() / "waybar" / "vars.css"
+    host_vars.parent.mkdir(parents=True, exist_ok=True)
+    host_vars.write_text(block.rstrip() + "\n", encoding="utf-8")
     for path in paths:
         try:
             existing = path.read_text(encoding="utf-8") if path.is_file() else ""
         except OSError:
             continue
-        out = _upsert_managed_css_block(
-            existing, block, _WAYBAR_VARS_BEGIN, _WAYBAR_VARS_END
-        )
+        out = _strip_css_markers(existing, _WAYBAR_VARS_BEGIN, _WAYBAR_VARS_END)
+        out = _ensure_css_import(out, '@import url("theme-vars.css");', True)
         out = _waybar_gtk_color_refs(out)
         if "@define-color wb_fg" not in existing or "var(--wb-" in existing:
             out = _rewrite_css_block(
                 out,
                 "window#waybar",
-                "  background-color: @wb_bg;\n  color: @wb_fg;\n"
-                "  border-bottom: none;\n  padding-bottom: 10px;\n"
-                "  background-image: linear-gradient(\n"
-                "    90deg,\n"
-                "    @wb_inactive1 0%,\n"
-                "    @wb_inactive0 50%,\n"
-                "    @wb_inactive1 100%\n"
-                "  );\n"
-                "  background-size: 100% 10px;\n"
-                "  background-position: left bottom;\n"
-                "  background-repeat: no-repeat;",
+                "  background-color: rgba(0, 0, 0, 0);\n  background-image: none;\n"
+                "  color: @wb_fg;\n  border: none;\n  box-shadow: none;",
             )
             out = _rewrite_css_block(
                 out,
@@ -2401,6 +2483,7 @@ def _sync_waybar_style(
                 path.write_text(out, encoding="utf-8")
             except OSError:
                 pass
+        _ensure_relative_symlink(path.parent / "theme-vars.css", host_vars)
     _restart_waybar()
 
 
@@ -2444,12 +2527,48 @@ def _replace_ini_section_assign(text: str, section: str, key: str, value: str) -
     return "".join(out)
 
 
+def _remove_ini_assign(text: str, key: str) -> str:
+    prefix = f"{key}="
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith(prefix)]
+    return ("\n".join(lines) + "\n") if lines else ""
+
+
+def _strip_ini_section(text: str, section: str) -> str:
+    header = f"[{section}]"
+    out: list[str] = []
+    skipping = False
+    for line in text.splitlines():
+        trimmed = line.strip()
+        if trimmed.startswith("[") and trimmed.endswith("]"):
+            skipping = trimmed == header
+            if skipping:
+                continue
+        if skipping:
+            continue
+        out.append(line)
+    return ("\n".join(out) + "\n") if out else ""
+
+
+def _ensure_ini_include(text: str, include_line: str) -> str:
+    lines = [line for line in text.splitlines() if line.strip() != include_line]
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    body = "\n".join(lines).rstrip()
+    return f"{include_line}\n\n{body}\n" if body else f"{include_line}\n"
+
+
 def _sync_mako_colors(bg: str, fg: str, border: str, surface: str) -> None:
     del surface
     paths = _all_existing_configs("mako/config")
     if not paths:
         return
     progress = _mix_hex(fg, bg, 0.55)
+    host_path = _host_css_dir() / "mako" / "colors"
+    host_path.parent.mkdir(parents=True, exist_ok=True)
+    host_path.write_text(
+        f"background-color={bg}\ntext-color={fg}\nborder-color={border}\nprogress-color={progress}\n",
+        encoding="utf-8",
+    )
     wrote = False
     for path in paths:
         try:
@@ -2457,16 +2576,17 @@ def _sync_mako_colors(bg: str, fg: str, border: str, surface: str) -> None:
         except OSError:
             continue
         out = original
-        out = _replace_ini_assign(out, "background-color", bg)
-        out = _replace_ini_assign(out, "text-color", fg)
-        out = _replace_ini_assign(out, "border-color", border)
-        out = _replace_ini_assign(out, "progress-color", progress)
+        for key in ("background-color", "text-color", "border-color", "progress-color"):
+            out = _remove_ini_assign(out, key)
+        out = _ensure_ini_include(out, "include=~/.config/mako/host-colors")
         if out != original:
             try:
                 path.write_text(out, encoding="utf-8")
                 wrote = True
             except OSError:
                 pass
+        _ensure_relative_symlink(path.parent / "host-colors", host_path)
+    wrote = True
     if not wrote and not shutil.which("makoctl"):
         return
     if shutil.which("makoctl"):
@@ -2487,23 +2607,18 @@ def _sync_hypr_workspace_background(bg: str) -> None:
     rgb = _hex_to_hypr_rgb(bg)
     if not rgb:
         return
-    wrote = False
-    for path in _hypr_conf_paths():
-        if path.name not in ("hyprland.lua", "hyprland.conf"):
-            continue
-        try:
-            original = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        value = f'"{rgb}"' if path.suffix == ".lua" else rgb
-        out = _replace_hypr_assign(original, "background_color", value)
-        if out != original:
-            try:
-                path.write_text(out, encoding="utf-8")
-                wrote = True
-            except OSError:
-                pass
-    if wrote and not _theme_session_safe():
+    host_path = _host_css_dir() / "hypr" / "theme.lua"
+    host_path.parent.mkdir(parents=True, exist_ok=True)
+    host_path.write_text(
+        "-- Host suite theme colors. Shared hyprland.lua loads this by hostname.\n"
+        "hl.config({\n"
+        "    misc = {\n"
+        f'        background_color = "{rgb}",\n'
+        "    },\n"
+        "})\n",
+        encoding="utf-8",
+    )
+    if not _theme_session_safe():
         _hyprctl_keyword("misc:background_color", rgb)
 
 
@@ -2538,18 +2653,9 @@ def _replace_toml_table(text: str, header: str, body: str) -> str:
 
 
 def _sync_gtk_term_colors(profile: Profile) -> None:
-    body = _gtk_term_colors_toml(profile)
-    for path in _all_existing_configs("gtk-apps/gtk-term/config.toml"):
-        try:
-            original = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        out = _replace_toml_table(original, "[colors]", body)
-        if out != original:
-            try:
-                path.write_text(out, encoding="utf-8")
-            except OSError:
-                pass
+    # Live gtk-term colors come from the host suite theme. Do not rewrite the
+    # shared config.toml [colors] table when this machine changes profile.
+    del profile
 
 
 def _bare_rgba(hex_color: str, alpha: str = "ff") -> str:
@@ -2568,28 +2674,39 @@ def _sync_fuzzel_colors(
     border_size: int = 3,
     rounding: int = 8,
 ) -> None:
-    path = _first_existing_config("fuzzel/fuzzel.ini")
-    if path is None:
+    paths = _all_existing_configs("fuzzel/fuzzel.ini")
+    if not paths:
         return
-    try:
-        original = path.read_text(encoding="utf-8")
-    except OSError:
-        return
-    out = original
-    out = _replace_ini_assign(out, "background", _bare_rgba(bg, "f2"))
-    out = _replace_ini_assign(out, "text", _bare_rgba(fg))
-    out = _replace_ini_assign(out, "border", _bare_rgba(border))
-    out = _replace_ini_assign(out, "selection", _bare_rgba(surface))
-    out = _replace_ini_assign(out, "selection-text", _bare_rgba(fg))
-    out = _replace_ini_assign(out, "match", _bare_rgba(accent))
-    out = _replace_ini_assign(out, "selection-match", _bare_rgba(accent))
-    out = _replace_ini_section_assign(out, "border", "width", str(border_size))
-    out = _replace_ini_section_assign(out, "border", "radius", str(rounding))
-    if out != original:
+    host_path = _host_css_dir() / "fuzzel" / "colors.ini"
+    host_path.parent.mkdir(parents=True, exist_ok=True)
+    host_path.write_text(
+        "[colors]\n"
+        f"background={_bare_rgba(bg, 'f2')}\n"
+        f"text={_bare_rgba(fg)}\n"
+        f"border={_bare_rgba(border)}\n"
+        f"selection={_bare_rgba(surface)}\n"
+        f"selection-text={_bare_rgba(fg)}\n"
+        f"match={_bare_rgba(accent)}\n"
+        f"selection-match={_bare_rgba(accent)}\n"
+        "\n[border]\n"
+        f"width={border_size}\n"
+        f"radius={rounding}\n",
+        encoding="utf-8",
+    )
+    for path in paths:
         try:
-            path.write_text(out, encoding="utf-8")
+            original = path.read_text(encoding="utf-8")
         except OSError:
-            pass
+            continue
+        out = _strip_ini_section(original, "colors")
+        out = _strip_ini_section(out, "border")
+        out = _ensure_ini_include(out, "include=~/.config/fuzzel/host-colors.ini")
+        if out != original:
+            try:
+                path.write_text(out, encoding="utf-8")
+            except OSError:
+                pass
+        _ensure_relative_symlink(path.parent / "host-colors.ini", host_path)
 
 
 def _hex_to_hypr_rgba(hex_color: str, alpha: str) -> Optional[str]:
@@ -3476,6 +3593,11 @@ def _css_for_gtk3(css: str) -> str:
     css = re.sub(r"(?ms)^\s*:root\s*\{.*?^\}\s*", "", css)
     # `-gtk-icon-filter` is GTK4; GTK3 treats unknown properties as hard errors.
     css = re.sub(r"(?m)^\s*-gtk-icon-filter\s*:[^;]+;\s*$", "", css)
+    # GTK3 has no logical margins. Settings Apply loads this sheet as GTK3.
+    css = re.sub(r"(?m)^(\s*)margin-start\s*:", r"\1margin-left:", css)
+    css = re.sub(r"(?m)^(\s*)margin-end\s*:", r"\1margin-right:", css)
+    css = re.sub(r"(?m)^(\s*)padding-start\s*:", r"\1padding-left:", css)
+    css = re.sub(r"(?m)^(\s*)padding-end\s*:", r"\1padding-right:", css)
     return css
 
 

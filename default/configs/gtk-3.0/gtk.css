@@ -30,11 +30,12 @@ dialog list {
 @define-color accent_color #d32f2f;
 @define-color blue_3 #d32f2f;
 
-/* Exclude DING desktop window — opaque chrome would cover the wallpaper */
-window:not(.desktopwindow),
-window.background:not(.desktopwindow),
+/* Exclude DING desktop window — opaque chrome would cover the wallpaper.
+   Waybar is a GTK window too; an opaque fill here squares off the capsules. */
+window:not(.desktopwindow):not(#waybar),
+window.background:not(.desktopwindow):not(#waybar),
 dialog, messagedialog,
-.background:not(.desktopwindow) {
+.background:not(.desktopwindow):not(#waybar) {
   background-color: #282828;
   background-image: none;
   color: #ebdbb2;
@@ -42,6 +43,12 @@ dialog, messagedialog,
 window.desktopwindow, window.desktopwindow.background {
   background-color: transparent;
   background-image: none;
+}
+window#waybar, window#waybar.background {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }
 headerbar, headerbar.default-decoration, .titlebar,
 headerbar:backdrop, .titlebar:backdrop {
