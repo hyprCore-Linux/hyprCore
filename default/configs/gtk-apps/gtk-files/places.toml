@@ -1,4 +1,5 @@
 favorites = []
 recent_folders = []
+recent_files = []
 bookmarks = []
 bookmarks_imported_from_gtk = false

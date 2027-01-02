@@ -24,6 +24,69 @@ from hyprcore_choice_dialog import (  # noqa: E402
 )
 
 
+
+def _list_icon(name: str) -> Gtk.Image:
+    image = Gtk.Image.new_from_icon_name(name, Gtk.IconSize.DND)
+    image.set_pixel_size(22)
+    image.set_valign(Gtk.Align.CENTER)
+    image.get_style_context().add_class("hyprcore-row-icon")
+    return image
+
+
+
+def _wifi_signal_bars(signal: int) -> Gtk.DrawingArea:
+    """Four bars. Papirus symbolic Wi-Fi icons draw as a plain triangle."""
+    level = max(0, min(100, int(signal or 0)))
+    lit = 0
+    if level > 0:
+        lit = 1
+    if level >= 25:
+        lit = 2
+    if level >= 50:
+        lit = 3
+    if level >= 75:
+        lit = 4
+    area = Gtk.DrawingArea()
+    area.set_size_request(22, 22)
+    area.set_valign(Gtk.Align.CENTER)
+
+    def _draw(widget: Gtk.Widget, cr) -> bool:
+        width = widget.get_allocated_width()
+        height = widget.get_allocated_height()
+        color = widget.get_style_context().get_color(Gtk.StateFlags.NORMAL)
+        gap = 2.0
+        bar_w = 3.0
+        heights = (6.0, 10.0, 14.0, 18.0)
+        total = 4 * bar_w + 3 * gap
+        x = (width - total) / 2.0
+        base = height - 2.0
+        for index, bar_h in enumerate(heights):
+            cr.rectangle(x + index * (bar_w + gap), base - bar_h, bar_w, bar_h)
+            alpha = 0.95 if index < lit else 0.28
+            cr.set_source_rgba(color.red, color.green, color.blue, alpha)
+            cr.fill()
+        return False
+
+    area.connect("draw", _draw)
+    area.set_tooltip_text(f"{level}%")
+    return area
+
+
+def _wifi_signal_icon(signal: int) -> str:
+    level = int(signal or 0)
+    if level >= 75:
+        band = "excellent"
+    elif level >= 50:
+        band = "good"
+    elif level >= 25:
+        band = "ok"
+    elif level > 0:
+        band = "weak"
+    else:
+        band = "none"
+    return f"network-wireless-signal-{band}-symbolic"
+
+
 def _run(cmd: list[str], timeout: float = 3.0) -> str:
     try:
         return subprocess.check_output(cmd, text=True, timeout=timeout, stderr=subprocess.DEVNULL)
@@ -109,6 +172,46 @@ def _friendly_sink(name: str) -> str:
     return n[:64]
 
 
+def _device_descriptions(kind: str) -> dict[str, str]:
+    """Map sink or source names to the descriptions pactl shows."""
+    found: dict[str, str] = {}
+    name = ""
+    for line in (_run(["pactl", "list", kind]) or "").splitlines():
+        text = line.strip()
+        if text.startswith("Name: "):
+            name = text[6:].strip()
+        elif text.startswith("Description: ") and name:
+            found[name] = text[13:].strip()
+            name = ""
+    return found
+
+
+def _sink_label(name: str, descriptions: dict[str, str]) -> str:
+    return descriptions.get(name) or _friendly_sink(name)
+
+
+def _release_hub_keyboard(*_a) -> bool:
+    # The settings hub holds an exclusive keyboard grab that eats dropdown picks.
+    try:
+        import hyprcore_choice_dialog as choice
+
+        choice.release_hub_keyboard_briefly()
+    except Exception:
+        pass
+    return False
+
+
+def _device_combo() -> Gtk.ComboBoxText:
+    combo = Gtk.ComboBoxText()
+    combo.set_hexpand(True)
+    combo.connect("button-press-event", _release_hub_keyboard)
+    try:
+        combo.connect("notify::popup-shown", _release_hub_keyboard)
+    except TypeError:
+        pass
+    return combo
+
+
 # ── Sound ────────────────────────────────────────────────────────────────────
 
 
@@ -127,13 +230,15 @@ def _sink_muted(sink: str = "@DEFAULT_SINK@") -> bool:
     return "yes" in out or "muted: yes" in out
 
 
-def _list_sinks() -> list[tuple[str, str]]:
-    """Return [(name, state), ...] from pactl list short sinks."""
-    rows: list[tuple[str, str]] = []
+def _list_sinks() -> list[tuple[str, str, str]]:
+    """Return [(name, state, description), ...] for the output devices."""
+    rows: list[tuple[str, str, str]] = []
+    descriptions = _device_descriptions("sinks")
     for line in (_run(["pactl", "list", "short", "sinks"]) or "").splitlines():
         parts = line.split("\t")
         if len(parts) >= 2:
-            rows.append((parts[1], parts[4] if len(parts) > 4 else ""))
+            name = parts[1]
+            rows.append((name, parts[4] if len(parts) > 4 else "", _sink_label(name, descriptions)))
     return rows
 
 
@@ -219,54 +324,39 @@ def pack_sound_controls(
     devices_lbl.get_style_context().add_class("hyprcore-heading")
     outer.pack_start(devices_lbl, False, False, 0)
 
-    listbox = Gtk.ListBox()
-    listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
-    listbox.set_activate_on_single_click(True)
-    listbox.get_style_context().add_class("hyprcore-list")
+    combo = _device_combo()
+    filling = {"on": False}
 
     def _rebuild_sinks() -> None:
-        for child in list(listbox.get_children()):
-            listbox.remove(child)
+        filling["on"] = True
+        combo.remove_all()
         cur = _default_sink()
-        for name, state in _list_sinks():
-            row = Gtk.ListBoxRow()
-            row.get_style_context().add_class("hyprcore-list-row")
-            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            t = Gtk.Label(label=_friendly_sink(name), xalign=0.0)
-            t.get_style_context().add_class("hyprcore-row-title")
-            t.set_ellipsize(Pango.EllipsizeMode.END)
-            desc = "Default" if name == cur else (state.title() if state else "Available")
-            d = Gtk.Label(label=desc, xalign=0.0)
-            d.get_style_context().add_class("hyprcore-row-desc")
-            box.pack_start(t, False, False, 0)
-            box.pack_start(d, False, False, 0)
-            row.add(box)
-            row._sink_name = name  # type: ignore[attr-defined]
-            if name == cur:
-                row.get_style_context().add_class("current")
-            listbox.add(row)
-        listbox.show_all()
+        sinks = _list_sinks()
+        labels = [label for _n, _s, label in sinks]
+        for name, _state, label in sinks:
+            # Two identical cards can share a description; show the port then.
+            if labels.count(label) > 1:
+                label = f"{label} ({_friendly_sink(name)})"
+            combo.append(name, label)
+        if cur:
+            combo.set_active_id(cur)
+        combo.set_sensitive(bool(sinks))
+        filling["on"] = False
 
-    def _pick_sink(_lb, row: Gtk.ListBoxRow) -> None:
-        name = getattr(row, "_sink_name", "") or ""
+    def _pick_sink(c: Gtk.ComboBoxText) -> None:
+        if filling["on"]:
+            return
+        name = c.get_active_id() or ""
         if not name or name == _default_sink():
             return
         _set_default_sink(name)
         scale.set_value(_sink_volume_pct())
         vol_lbl.set_text(f"{_sink_volume_pct()}%")
         _refresh_mute_btn()
-        _rebuild_sinks()
 
-    listbox.connect("row-activated", _pick_sink)
+    combo.connect("changed", _pick_sink)
     _rebuild_sinks()
-
-    scroll = Gtk.ScrolledWindow()
-    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-    scroll.get_style_context().add_class("hyprcore-list-frame")
-    scroll.set_size_request(-1, 140 if compact else 160)
-    scroll.set_vexpand(not compact)
-    scroll.add(listbox)
-    outer.pack_start(scroll, not compact, not compact, 0)
+    outer.pack_start(combo, False, False, 0)
 
 
 def _sound_volume_page() -> Gtk.Widget:
@@ -324,11 +414,11 @@ def _sound_output_page() -> Gtk.Widget:
         for child in list(listbox.get_children()):
             listbox.remove(child)
         cur = _default_sink()
-        for name, state in _list_sinks():
+        for name, state, label in _list_sinks():
             row = Gtk.ListBoxRow()
             row.get_style_context().add_class("hyprcore-list-row")
             inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            t = Gtk.Label(label=_friendly_sink(name), xalign=0.0)
+            t = Gtk.Label(label=label, xalign=0.0)
             t.get_style_context().add_class("hyprcore-row-title")
             t.set_ellipsize(Pango.EllipsizeMode.END)
             desc = "Default" if name == cur else (state.title() if state else "Available")
@@ -682,32 +772,31 @@ def _attach_wifi_list(
         for net in rows:
             row = Gtk.ListBoxRow()
             row.get_style_context().add_class("hyprcore-list-row")
-            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
-            title = net["ssid"]
             if net["in_use"]:
-                title = f"{title}  ·  connected"
                 row.get_style_context().add_class("current")
-            heading = Gtk.Label(label=title, xalign=0.0)
+            heading = Gtk.Label(label=net["ssid"], xalign=0.0)
             heading.get_style_context().add_class("hyprcore-row-title")
             heading.set_ellipsize(Pango.EllipsizeMode.END)
-            title_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            if _needs_password(net["security"]):
-                lock = Gtk.Image.new_from_icon_name("system-lock-screen-symbolic", Gtk.IconSize.MENU)
-                lock.set_tooltip_text(net["security"])
-                lock.set_valign(Gtk.Align.CENTER)
-                lock.get_style_context().add_class("hyprcore-row-desc")
-                title_line.pack_start(lock, False, False, 0)
-            title_line.pack_start(heading, True, True, 0)
-            detail = Gtk.Label(
-                label=f"{net['signal']}%  ·  {net['security']}",
-                xalign=0.0,
-            )
+            security = net["security"] or "Open"
+            detail_text = f"Connected  ·  {security}" if net["in_use"] else f"{net['signal']}%  ·  {security}"
+            detail = Gtk.Label(label=detail_text, xalign=0.0)
             detail.get_style_context().add_class("hyprcore-row-desc")
-            inner.pack_start(title_line, False, False, 0)
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            inner.pack_start(heading, False, False, 0)
             inner.pack_start(detail, False, False, 0)
-            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            line.pack_start(_wifi_signal_bars(net["signal"]), False, False, 0)
             line.pack_start(inner, True, True, 0)
+            if _needs_password(net["security"]):
+                lock = _list_icon("system-lock-screen-symbolic")
+                lock.set_pixel_size(16)
+                lock.set_tooltip_text(net["security"])
+                line.pack_start(lock, False, False, 0)
             if net["in_use"]:
+                badge = Gtk.Label(label="Connected")
+                badge.get_style_context().add_class("hyprcore-badge")
+                badge.set_valign(Gtk.Align.CENTER)
+                line.pack_start(badge, False, False, 0)
                 forget = Gtk.Button(label="Forget")
                 forget.set_relief(Gtk.ReliefStyle.NONE)
                 forget.set_focus_on_click(False)

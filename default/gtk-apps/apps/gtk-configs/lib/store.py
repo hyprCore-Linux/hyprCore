@@ -23,6 +23,17 @@ class ConfigStore:
     def abs(self, rel: str) -> Path:
         return self.root / rel
 
+    def _theme_custom_profiles_rel(self) -> str:
+        try:
+            host = Path("/etc/hostname").read_text(encoding="utf-8").strip()
+        except OSError:
+            host = ""
+        host = host or "unknown"
+        host_rel = f"gtk-apps/{host}/custom-profiles.json"
+        if self.abs(host_rel).is_file():
+            return host_rel
+        return "gtk-apps/custom-profiles.json"
+
     def load_all(self) -> None:
         self._texts.clear()
         self._dirty.clear()
@@ -142,7 +153,7 @@ class ConfigStore:
             "waybar/config",
             "fuzzel/fuzzel.ini",
             "mako/config",
-            "gtk-apps/custom-profiles.json",
+            self._theme_custom_profiles_rel(),
         ]
         for rel in color_files:
             if not self.abs(rel).is_file() and rel not in self._texts:

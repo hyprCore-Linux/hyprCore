@@ -151,12 +151,15 @@ hl.layer_rule({
     name = "waybar-blur",
     match = { namespace = "waybar" },
     blur = true,
-    ignore_alpha = 0.8,
+    -- Capsules are ~0.35 opaque; 0.8 skipped blur for them entirely.
+    ignore_alpha = 0.2,
 })
 hl.layer_rule({
     name = "hyprcore-bar-fill",
     match = { namespace = "hyprcore-bar-fill" },
     no_anim = true,
+    blur = true,
+    ignore_alpha = 0.2,
 })
 hl.layer_rule({
     name = "hyprcore-popover",
@@ -169,7 +172,8 @@ hl.layer_rule({
     name = "hyprcore-settings",
     match = { namespace = "hyprcore-settings" },
     animation = "slide top",
-    blur = false,
+    blur = true,
+    ignore_alpha = 0.2,
 })
 hl.layer_rule({
     name = "hyprpaper",
@@ -199,6 +203,7 @@ hl.bind(mod .. " + Return", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
 hl.bind(mod .. " + Q", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
 hl.bind(mod .. " + R", hl.dsp.exec_cmd("hyprcore-fuzzel"))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("hyprcore-launch gtk-files"))
+hl.bind("CTRL + ALT + SUPER + R", hl.dsp.exec_cmd("hyprcore-launch gtk-files recent:///"))
 hl.bind(mod .. " + T", hl.dsp.exec_cmd("hyprcore-launch gtk-term"))
 hl.bind(mod .. " + G", hl.dsp.exec_cmd("hyprcore-launch env GSK_RENDERER=ngl gtk-edit"))
 hl.bind(mod .. " + comma", hl.dsp.exec_cmd("hyprcore-launch hyprcore-settings"))
