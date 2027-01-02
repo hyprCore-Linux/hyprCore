@@ -29,6 +29,17 @@ DEFAULTS: dict[str, bool] = {
 }
 
 
+def _weather_has_key() -> bool:
+    path = Path.home() / ".config" / "hyprcore" / "weather.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    return bool(str(data.get("api_key") or "").strip())
+
+
 def _load_prefs() -> dict[str, bool]:
     prefs = dict(DEFAULTS)
     try:
@@ -51,7 +62,7 @@ def _build_modules_right(p: dict[str, bool]) -> list[str]:
     right: list[str] = []
     if p["show_clock"]:
         right.append("custom/clock")
-    if p["show_weather"]:
+    if p["show_weather"] and _weather_has_key():
         right.append("custom/weather")
     if p["show_gtk_sync"]:
         right.append("custom/gtk-sync")

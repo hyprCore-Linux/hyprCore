@@ -31,7 +31,8 @@ window#waybar {
 .modules-left,
 .modules-center,
 .modules-right {
-  background-color: alpha(@wb_bg, 0.5);
+  background-color: alpha(@wb_bg, 0.35);
+  border: 1px solid alpha(@wb_fg, 0.12);
   border-radius: 21px;
   margin: 0;
   padding: 0 8px;

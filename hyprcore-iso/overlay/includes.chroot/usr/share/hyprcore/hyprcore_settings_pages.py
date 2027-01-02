@@ -12,6 +12,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from typing import Optional
 
 import cairo
 import gi
@@ -113,6 +114,15 @@ class _SettingsPage(Gtk.Box):
 
 def _page() -> Gtk.Box:
     return _SettingsPage()
+
+
+
+def _list_icon(name: str) -> Gtk.Image:
+    image = Gtk.Image.new_from_icon_name(name, Gtk.IconSize.DND)
+    image.set_pixel_size(22)
+    image.set_valign(Gtk.Align.CENTER)
+    image.get_style_context().add_class("hyprcore-row-icon")
+    return image
 
 
 def _note(text: str) -> Gtk.Label:
@@ -408,7 +418,7 @@ def bluetooth_page() -> Gtk.Widget:
             mac, name = parts[1], parts[2]
             row = Gtk.ListBoxRow()
             row.get_style_context().add_class("hyprcore-list-row")
-            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             lab = Gtk.Label(label=name, xalign=0.0)
             lab.set_ellipsize(Pango.EllipsizeMode.END)
             lab.get_style_context().add_class("hyprcore-row-title")
@@ -416,7 +426,10 @@ def bluetooth_page() -> Gtk.Widget:
             detail.get_style_context().add_class("hyprcore-row-desc")
             inner.pack_start(lab, False, False, 0)
             inner.pack_start(detail, False, False, 0)
-            row.add(inner)
+            line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            line.pack_start(_list_icon("bluetooth-active-symbolic"), False, False, 0)
+            line.pack_start(inner, True, True, 0)
+            row.add(line)
             row._mac = mac  # type: ignore[attr-defined]
             lst.add(row)
         lst.show_all()
@@ -758,10 +771,29 @@ def _mode_spec(text: str) -> str:
     return (text or "").replace("Hz", "").strip()
 
 
-def _monitor_keyword(mon: dict, spec: str, x: int, y: int, scale: str) -> str:
-    name = str(mon.get("name") or "")
+def _monitor_lua(mon: dict, spec: str, x: int, y: int, scale: str) -> str:
+    """Lua monitor rule for Hyprland 0.55+. keyword monitor is gone."""
+    name = str(mon.get("name") or "").replace('"', '\\"')
     transform = int(mon.get("transform") or 0)
-    return f"{name},{spec},{x}x{y},{scale},transform,{transform}"
+    parts = [
+        f'output = "{name}"',
+        f'mode = "{spec}"',
+        f'position = "{x}x{y}"',
+        f"scale = {scale}",
+    ]
+    if transform:
+        parts.append(f"transform = {transform}")
+    return "hl.monitor({ " + ", ".join(parts) + " })"
+
+
+def _hypr_eval(code: str, timeout: float = 4) -> tuple[bool, str]:
+    ok, out = _run(["hyprctl", "eval", code], timeout=timeout)
+    text = (out or "").strip()
+    if not ok:
+        return False, text
+    if text.lower() in ("", "ok"):
+        return True, text
+    return False, text
 
 
 def _write_monitors_lua_file(mons: list) -> None:
@@ -927,11 +959,20 @@ def displays_page() -> Gtk.Widget:
         bg = paint.get("bg", (0.08, 0.08, 0.08))
         fg = paint.get("fg", (0.92, 0.92, 0.9))
         fills = paint.get("fills") or [(0.35, 0.45, 0.7)]
+        cr.save()
+        try:
+            import hyprcore_choice_dialog as choice
+
+            choice._rounded_rect(cr, 0, 0, width, height, 12)
+            cr.clip()
+        except Exception:
+            pass
         cr.set_source_rgb(*(c * 0.72 for c in bg))
         cr.paint()
         mons = state["mons"]
         view = _view()
         if not view.get("ok"):
+            cr.restore()
             return False
         for index, mon in enumerate(mons):
             x, y, w, h = _map_rect(mon, view)
@@ -946,8 +987,6 @@ def displays_page() -> Gtk.Widget:
             cr.set_line_width(2.5 if selected else 1.0)
             _rounded(cr, x + 1, y + 1, max(1, w - 2), max(1, h - 2), 9)
             cr.stroke()
-            ink = (0.08, 0.08, 0.08) if _luminance(fill) >= 0.45 else fg
-            cr.set_source_rgb(*ink)
             name = str(mon.get("name") or "")
             lw, lh = _logical_size(mon)
             if h >= 64 and w >= 72:
@@ -956,15 +995,23 @@ def displays_page() -> Gtk.Widget:
                 nw, nh = name_layout.get_pixel_size()
                 _sw, sh = size_layout.get_pixel_size()
                 block = nh + 4 + sh
-                cr.move_to(x + (w - nw) / 2, y + (h - block) / 2)
-                PangoCairo.show_layout(cr, name_layout)
-                cr.move_to(x + (w - _sw) / 2, y + (h - block) / 2 + nh + 4)
-                PangoCairo.show_layout(cr, size_layout)
+                spots = (
+                    (x + (w - nw) / 2, y + (h - block) / 2, name_layout),
+                    (x + (w - _sw) / 2, y + (h - block) / 2 + nh + 4, size_layout),
+                )
             else:
                 name_layout = _pango_layout(cr, name, 12, True)
                 nw, nh = name_layout.get_pixel_size()
-                cr.move_to(x + (w - nw) / 2, y + (h - nh) / 2)
-                PangoCairo.show_layout(cr, name_layout)
+                spots = ((x + (w - nw) / 2, y + (h - nh) / 2, name_layout),)
+            cr.set_source_rgba(0, 0, 0, 0.80)
+            for sx, sy, layout in spots:
+                cr.move_to(sx + 1, sy + 1)
+                PangoCairo.show_layout(cr, layout)
+            cr.set_source_rgb(*fg)
+            for sx, sy, layout in spots:
+                cr.move_to(sx, sy)
+                PangoCairo.show_layout(cr, layout)
+        cr.restore()
         return False
 
     def _press(_widget, event) -> bool:
@@ -1048,7 +1095,7 @@ def displays_page() -> Gtk.Widget:
             chrome = {"bg": "#1c1c1c", "fg": "#eeeeee", "accent": "#8ab4f8"}
             palette = []
         bg = _rgb(chrome["bg"])
-        fg = _rgb(chrome["fg"])
+        fg = _rgb(chrome.get("text") or "#ffffff")
         fills = []
         for hex_color in [chrome.get("accent") or "#8ab4f8", *palette]:
             rgb = _rgb(str(hex_color))
@@ -1082,6 +1129,7 @@ def displays_page() -> Gtk.Widget:
             scale = Gtk.SpinButton.new_with_range(0.5, 3.0, 0.1)
             scale.set_digits(2)
             scale.set_value(float(mon.get("scale") or 1))
+            scale.set_numeric(True)
 
             def _on_mode(widget, target=mon) -> None:
                 spec = (widget.get_active_text() or "").strip()
@@ -1120,10 +1168,27 @@ def displays_page() -> Gtk.Widget:
             mode.connect("changed", _on_mode)
             scale.connect("value-changed", _on_scale)
             rot.connect("changed", _on_rot)
-            card.pack_start(mode, False, False, 0)
-            card.pack_start(scale, False, False, 0)
-            card.pack_start(_note("Rotation"), False, False, 0)
-            card.pack_start(rot, False, False, 0)
+            for label, widget in (
+                ("Resolution", mode),
+                ("Scale", scale),
+                ("Rotation", rot),
+            ):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                row.get_style_context().add_class("hyprcore-pref-row")
+                cap = Gtk.Label(label=label, xalign=0.0)
+                cap.set_width_chars(12)
+                cap.get_style_context().add_class("hyprcore-row-title")
+                cap.override_font(Pango.FontDescription("Inter 14"))
+                widget.set_hexpand(True)
+                widget.set_valign(Gtk.Align.CENTER)
+                widget.set_size_request(-1, 36)
+                widget.override_font(Pango.FontDescription("Inter 14"))
+                child = widget.get_child() if hasattr(widget, "get_child") else None
+                if child is not None:
+                    child.override_font(Pango.FontDescription("Inter 14"))
+                row.pack_start(cap, False, False, 0)
+                row.pack_start(widget, True, True, 0)
+                card.pack_start(row, False, False, 0)
             rows_box.pack_start(card, False, False, 0)
             editors.append((mon, mode, scale, rot, pos_lbl))
         state["editors"] = editors
@@ -1141,10 +1206,7 @@ def displays_page() -> Gtk.Widget:
             rot_ids = [value for value, _label in _ROTATIONS]
             if rot.get_active() >= 0:
                 mon["transform"] = rot_ids[rot.get_active()]
-            ok, out = _run(
-                ["hyprctl", "keyword", "monitor", _monitor_keyword(mon, spec, x, y, sc)],
-                timeout=4,
-            )
+            ok, out = _hypr_eval(_monitor_lua(mon, spec, x, y, sc), timeout=4)
             if not ok:
                 status.set_text(out or f"Could not apply {name}")
                 return
@@ -1183,9 +1245,235 @@ def displays_page() -> Gtk.Widget:
     return box
 
 
+_SILENT_OGA = b'OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x9e\x97\x92\xfd\x00\x00\x00\x00\xdf)\xa6\xb9\x01\x1e\x01vorbis\x00\x00\x00\x00\x01D\xac\x00\x00\x00\x00\x00\x00\x80\xbb\x00\x00\x00\x00\x00\x00\xb8\x01OggS\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x9e\x97\x92\xfd\x01\x00\x00\x00\x8a\xbdP\x1d\x0f@\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff2\x03vorbis\r\x00\x00\x00Lavf63.16.100\x01\x00\x00\x00\x1f\x00\x00\x00encoder=Lavc63.24.100 libvorbis\x01\x05vorbis\x1fBCV\x01\x00\x00\x01\x00\x18cT)F\x99R\xd2J\x89\x19s\x941F\x99b\x92J\x89\xa5\x84\x16BH\x9ds\x14S\xa99\xd7\x9ck\xac\xb9\xb5 \x84\x10\x1aSP)\x05\x99R\x8eRi\x19c\x90)\x05\x99R\x10KI%t\x12:\'\x9dc\x10[I\xc1\xd6\x98k\x8bA\xb6\x1c\x84\r\x9aRL)\xc4\x94R\x8aB\x08\x19S\x8c)\xc5\x94RJB\x07%t\x0e:\xe6\x1cS\x8eJ(A\xb8\x9cs\xab\xb5\x96\x96c\x8b\xa9t\x92J\xe7$dLBH)\x85\x92J\x07\xa5SNBH5\x96\xd6R)\x1dsRRjA\xe8 \x84\x10B\xb6 \x84\r\x82\xd0\x90U\x00\x00\x01\x00\xc0@\x10\x1a\xb2\n\x00P\x00\x00\x10\x8a\xa1\x18\x8a\x02\x84\x86\xac\x02\x002\x00\x00\x04\xa0(\x8e\xe2(\x8e#9\x92cI\x16\x10\x1a\xb2\n\x00\x00\x02\x00\x10\x00\x00\xc0p\x14I\x91\x14\xc9\xb1$K\xd2,K\xd3DQU}\xd56UU\xf6u]\xd7u]\xd7u 4d\x15\x00\x00\x01\x00@H\xa7\x99\xa5\x1a \xc2\x0cd\x18\x08\rY\x05\x00 \x00\x00\x00F(\xc2\x10\x03BCV\x01\x00\x00\x01\x00\x00b(9\x88&\xb4\xe6|s\x8e\x83f9h*\xc5\xe6tp"\xd5\xe6In*\xe6\xe6\x9cs\xce9\'\x9bs\xc68\xe7\x9cs\x8arf1h&\xb4\xe6\x9cs\x12\x83f)h&\xb4\xe6\x9cs\x9e\xc4\xe6Ak\xaa\xb4\xe6\x9cs\xc69\xa7\x83qF\x18\xe7\x9cs\x9a\xb4\xe6Aj6\xd6\xe6\x9cs\x16\xb4\xa69j.\xc5\xe6\x9cs"\xe5\xe6Im.\xd5\xe6\x9cs\xce9\xe7\x9cs\xce9\xe7\x9cs\xaa\x17\xa7spN8\xe7\x9cs\xa2\xf6\xe6ZnB\x17\xe7\x9cs>\x19\xa7{sB8\xe7\x9cs\xce9\xe7\x9cs\xce9\xe7\x9cs\x82\xd0\x90U\x00\x00\x10\x00\x00A\x186\x86q\xa7 H\x9f\xa3\x81\x18E\x88i\xc8\xa4\x07\xdd\xa3\xc3$h\x0cr\n\xa9G\xa3\xa3\x91R\xea \x94T\xc6I)\x9d 4d\x15\x00\x00\x08\x00\x00!\x84\x14RH!\x85\x14RH!\x85\x14R\x88!\x86\x18b\xc8)\xa7\x9c\x82\n*\xa9\xa4\xa2\x8a2\xca,\xb3\xcc2\xcb,\xb3\xcc2\xeb\xb0\xb3\xce:\xec0\xc4\x10C\x0c\xad\xb4\x12KM\xb5\xd5Xc\xad\xb9\xe7\x9ck\x0e\xd2Zi\xad\xb5\xd6J)\xa5\x94RJ)\x08\rY\x05\x00\x80\x00\x00\x10\x08\x19d\x90AF!\x85\x14R\x88!\xa6\x9cr\xca)\xa8\xa0\x02BCV\x01\x00\x80\x00\x00\x02\x00\x00\x00<\xc9sDGtDGtDGtDGtD\xc7s<G\x94DI\x94DI\xb4L\xcb\xd4LO\x15U\xd5\x95][\xd6e\xdd\xf6ma\x17v\xdd\xf7u\xdf\xf7u\xe3\xd7\x85aY\x96eY\x96eY\x96eY\x96eY\x96eY\x82\xd0\x90U\x00\x00\x08\x00\x00\x80\x10B\x08!\x85\x14RH!\xa5\x18c\xcc1\xe7\xa0\x93PB 4d\x15\x00\x00\x08\x00 \x00\x00\x00\xc0Q\x1c\xc5q$Gr$\xc9\x92,I\x934K\xb3<\xcd\xd3<M\xf4DQ\x14M\xd3TEWtE\xdd\xb4E\xd9\x94M\xd7tM\xd9tUY\xb5]Y\xb6m\xd9\xd6m_\x96m\xdf\xf7}\xdf\xf7}\xdf\xf7}\xdf\xf7}\xdf\xf7u\x1d\x08\rY\x05\x00H\x00\x00\xe8H\x8e\xa4H\x8a\xa4H\x8e\xe38\x92$\x01\xa1!\xab\x00\x00\x19\x00\x00\x01\x00(\x8a\xa38\x8e\xe3H\x92$I\x96\xa4I\x9e\xe5Y\xa2fj\xa6gz\xaa\xa8\x02\xa1!\xab\x00\x00@\x00\x00\x01\x00\x00\x00\x00\x00(\x9a\xe2)\xa6\xe2)\xa2\xe29\xa2#J\xa2eZ\xa2\xa6j\xae(\x9b\xb2\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba\xae\xeb\xba.\x10\x1a\xb2\n\x00\x90\x00\x00\xd0\x91\x1c\xc9\x91\x1cI\x91\x14I\x91\x1c\xc9\x01BCV\x01\x002\x00\x00\x02\x00p\x0c\xc7\x90\x14\xc9\xb1,K\xd3<\xcd\xd3<M\xf4DO\xf4LO\x15]\xd1\x05BCV\x01\x00\x80\x00\x00\x02\x00\x00\x00\x00\x000$\xc3R,Gs4I\x94TK\xb5TM\xb5TK\x15UOUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU5M\xd34M 4d%\x00\x00\x04\x00\xc0b\x8d\xc1\xe5 !%%\xe5\xde\x10\xc2\x10\x93\x9e1&!\xb5^!\x04\x91\x92\xde1\x06\x15\x83\x9e2\xa2\x0cr\xdeB\xe3\x10\x83\x1e\x08\rY\x11\x00D\x01\x00\x00\xc6 \xc7\x10s\xc89G\xa9\x93\x129\xe7\xa8t\x94\x1a\xe7\x1c\xa5\x8eRg)\xc5\x98b\xcd(\x95\xd8R\xac\x8ds\x8eRG\xad\xa3\x94b,-v\x94R\x8d\xa9\xc6\x02\x00\x00\x02\x1c\x00\x00\x02,\x84BCV\x04\x00Q\x00\x00\x841H)\xa4\x14b\x8c9\xa7\x9cC\x8c)\xe7\x98s\x861\xe6\x1cs\x8e9\xe7\xa0tR*\xe7\x9ctNJ\xc4\x18s\x8e9\xa7\x9csR:\'\x95sNJ\'\xa1\x00\x00\x80\x00\x07\x00\x80\x00\x0b\xa1\xd0\x90\x15\x01@\x9c\x00\x80A\x92<O\xf24Q\x944O\x14ESt]Q4]\xd7\xf2<\xd5\xf4LSU=\xd1TUSUm\xd9TUY\x96<\xcf4=\xd3TU\xcf4U\xd5TUY6UU\x96EU\xd5m\xd3uu\xdbtU\xdd\x96m\xdb\xf7][\x16vQUm\xddT]\xdb7U\xd7\xf6]\xd9\xf6}Y\xd6uc\xf2<U\xf5L\xd3u=\xd3te\xd5um[u]]\xf7LS\x96M\xd7\x95e\xd3um\xdb\x95e]we\xd9\xf75\xd3t]\xd3Ue\xd9t]\xd9veW\xb7]Y\xf6}\xd3u\x85\xdf\x95e_WeY\x18v]\xf7\x85[\xd7\x95\xe5t]\xddWeW7VY\xf6}[\xd7\x85\xe1\xd6ua\x99<OU=\xd3t]\xcf4]Wu]_W]\xd7\xd65\xd3\x94e\xd3um\xd9T]Yve\xd9\xf7]W\xd6u\xcf4e\xd9t]\xdb6]W\x96]Y\xf6}W\x96u\xddt]_WeY\xf8UW\xf6uY\xd7\x95\xe1\xd6m\xe17]\xd7\xf7UY\xf6\x85W\x96u\xe1\xd6ua\xb9u]\x18>U\xf5}Sv\x85\xe1te\xdf\xd7\x85\xdfYn]8\x96\xd1u}a\x95m\xe1XeY9~\xe1X\x96\xdd\xf7\x95et]_Xm\xd9\x18VY\x16\x86_\xf8\x9d\xe5\xf6}\xe3xu]\x19n\xdd\xe7\xcc\xba\xef\x0c\xc7\xef\xa4\xfb\xca\xd3\xd5mc\x99}\xddYf_w\x8e\xe1\x18:\xbf\xf0\xe3\xa9\xaa\xaf\x9b\xae+\x0c\xa7,\x0b\xbf\xed\xeb\xc6\xb3\xfb\xbe\xb2\x8c\xae\xeb\xfb\xaa,\x0b\xbf*\xdb\xc2\xb1\xeb\xbe\xf3\xfc\xbe\xb0,\xa3\xec\xfa\xc2j\xcb\xc2\xb0\xda\xb61\xdc\xben,\xbfp\x1c\xcbk\xeb\xca1\xeb\xbeQ\xb6u|_x\n\xc3\xf3tu]yf]\xc7\xf6ut\xe3G8~\xca\x00\x00\x80\x01\x07\x00\x80\x00\x13\xca@\xa1!+\x02\x808\x01\x00\x8f$\x89\xa2dY\xa2(Y\x96(\x8a\xa6\xe8\xba\xa2h\xba\xae\xa4i\xa6\xa9i\x9eiZ\x9ag\x9a\xa6i\xaa\xb2)\x9a\xae,i\x9aiZ\x9ef\x9a\x9a\xa7\x99\xa6h\x9a\xaek\x9a\xa6\xac\x8a\xa6)\xcb\xa6j\xca\xb2i\x9a\xb2\xec\xba\xb2m\xbb\xael\xdb\xa2i\xca\xb2i\x9a\xb2l\x9a\xa6,\xbb\xb2\xab\xdb\xae\xec\xea\xba\xa4Y\xa6\xa9y\x9eij\x9eg\x9a\xa6j\xca\xb2i\x9a\xae\xaby\x9ejz\x9eh\xaa\x9e(\xaa\xaaj\xaa\xaa\xad\xaa\xaa,[\x9eg\x9a\x9a\xe8\xa9\xa6\'\x8a\xaaj\xaa\xa6\xad\x9a\xaa*\xcb\xa6\xaa\xda\xb2i\xaa\xb6l\xaa\xaam\xbb\xaa\xec\xfa\xb2m\xeb\xbai\xaa\xb2m\xaa\xa6-\x9b\xaaj\xdb\xae\xec\xea\xb2,\xdb\xba/i\x9aij\x9eg\x9a\x9a\xe7\x99\xa6i\x9a\xb2l\x9a\xaa+[\x9e\xa7\x9a\x9e(\xaa\xaa\xe6\x89\xa6j\xaa\xaa,\x9b\xa6\xaa\xca\x96\xe7\x99\xaa\'\x8a\xaa\xea\x89\x9ek\x9a\xaa*\xcb\xa6j\xda\xaai\x9a\xb6l\xaa\xaa-\x9b\xa6*\xcb\xaem\xfb\xbe\xeb\xca\xb2n\xaa\xaal\x9b\xaaj\xeb\xa6j\xca\xb2l\xcb\xbe\xef\xca\xaa\xee\x8a\xa6)\xcb\xa6\xaa\xda\xb2i\xaa\xb2-\xdb\xb2\xef\xcb\xb2\xac\xfb\xa2i\xca\xb2i\xaa\xb2m\xaa\xaa.\xcb\xb2m\x1b\xb3l\xfb\xbah\x9a\xb2m\xaa\xa6-\x9b\xaa*\xdb\xb2-\xfb\xba,\xdb\xba\xef\xca\xaeo\xab\xaa\xac\xeb\xb2-\xfb\xba\xee\xfa\xaep\xeb\xba0\xbc\xb2l\xfb\xaa\xac\xfa\xba+\xdb\xbao\xeb2\xdb\xf6}D\xd3\x94eS5m\xdbTUYve\xd9\xf6e\xdb\xf6}\xd14m[UU[6M\xd5\xb6eY\xf6}Y\xb6ma4M\xd96UU\xd6M\xd5\xb4mY\x96ma\xb6e\xe1ve\xd9\xb7e[\xf6u\xd7\x95u_\xd7}\xe3\xd7e\xdd\xe6\xba\xb2\xed\xcb\xb2\xad\xfb\xaa\xab\xfa\xb6\xee\xfb\xc2p\xeb\xae\xf0\n\x00\x00\x18p\x00\x00\x080\xa1\x0c\x14\x1a\xb2\x12\x00\x88\x02\x00\x00\x8ca\x8c1\x08\x8dR\xce9\x07\xa1Q\xca9\xe7 d\xceA\x08!\x95\xcc9\x08!\x94\x929\x07\xa1\x94\x942\xe7 \x94\x92R\x08\xa1\x94\x94Z\x0b!\x94\x94Rk\x05\x00\x00\x148\x00\x00\x04\xd8\xa0)\xb18@\xa1!+\x01\x80T\x00\x00\x83\xe3X\x96\xe7\x99\xa2j\xda\xb2cI\x9e\'\x8a\xaa\xa9\xaa\xb6\xedH\x96\xe7\x89\xa2i\xaa\xaam[\x9e\'\x8a\xa6\xa9\xaa\xae\xeb\xeb\x9a\xe7\x89\xa2i\xaa\xaa\xeb\xea\xbah\x9a\xa6\xa9\xaa\xae\xeb\xba\xba.\x9a\xa2\xa9\xaa\xaa\xeb\xba\xb2\xae\x9b\xa6\xaa\xaa\xae+\xbb\xb2\xec\xeb\xa6\xaa\xaa\xaa\xeb\xca\xae,\xfb\xc2\xaa\xba\xae+\xcb\xb2m\xeb\xc2\xb0\xaa\xae\xeb\xca\xb2l\xdb\xb6o\xdc\xba\xae\xeb\xbe\xef\xfb\xc2\x91\xad\xeb\xba.\xfc\xc21\x0cG\x01\x00\xe0\t\x0e\x00@\x056\xac\x8epR4\x16Xh\xc8J\x00 \x03\x00\x800\x06!\x83\x10B\x06!\x84\x90RJ!\xa5\x94\x12\x00\x000\xe0\x00\x00\x10`B\x19(4dE\x00\x10\'\x00\x00\x18C)\xa4\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RH)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ\xa9\xa4\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\x95RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94RJ)\xa5\x94R\n\x00\x90\x8ap\x00\x90z0\xa1\x0c\x14\x1a\xb2\x12\x00H\x05\x00\x00\x8cQJ)\xc6\x9c\x83\x101\xe6\x18c\xd0I()b\xcc9\xc6\x1c\x94\x92R\xe5\x1c\x84\x10Ri-\xb7\xca9\x08!\xa4\xd4Rm\x99sRZ\x8b1\xe6\x183\xe7\xa4\xa4\x14[\xcd9\x87RR\x8b\xb1\xe6\x9ak\xee\xa4\xb4Vk\xae5\xe7ZZ\xab5\xd7\x9cs\xcd\xb9\xb4\x16k\xae9\xd7\x9cs\xcb1\xd7\x9cs\xce9\xe7\x18s\xce9\xe7\x9cs\xce\x05\x00\xe048\x00\x80\x1e\xd8\xb0:\xc2I\xd1X`\xa1!+\x01\x80T\x00\x00\x02\x19\xa5\x18s\xce9\xe8\x10R\x8c9\xe7\x1c\x84\x10"\x85\x18s\xce9\x08!T\x8c9\xe7\x1ct\x10B\xa8\x18s\xcc9\x08!\x84\x909\xe7\x1c\x84\x10B\x08!s\x0e:\xe8 \x84\x10B\x07\x1d\x84\x10B\x08\xa1\x94\xceA\x08!\x84\x10J(!\x84\x10B\x08!\x84\x10:\x08!\x84\x10B\x08!\x84\x10B\x08!\x84RJ\x08!\x84\x10B\t\xa1\x94P\x00\x00`\x81\x03\x00@\x80\r\xab#\x9c\x14\x8d\x05\x16\x1a\xb2\x12\x00\x00\x02\x00\x80\x1c\x96\xa0R\xce\x84A\x8eA\x8f\rA\xcaQ3\rBL9\xd1\x99bNj3\x15S\x909\x10\x9dt\x12\x19jA\xd9^2\x0b\x00\x00\x80 \x00 \xc0\x04\x10\x18 (\xf8B\x08\x881\x00\x00A\x88\xcc\x10\t\x85U\xb0\xc0\xa0\x0c\x1a\x1c\xe6\x01\xc0\x03D\x84D\x00\x90\x98\xa0H\xbb\xb8\x80.\x03\\\xd0\xc5]\x07B\x08B\x10\x82X\x1c@\x01\t88\xe1\x86\'\xde\xf0\x84\x1b\x9c\xa0ST\xea \x00\x00\x00\x00\x00\x0c\x00\xe0\x01\x00\xe0\xa0\x00""\x9a\xab\xb0\xb8\xc0\xc8\xd0\xd8\xe0\xe8\xf0\x08\x00\x00\x00\x00\x00\x16\x00\xf8\x00\x008>\x80\x88\x88\xe6*,.02468:<\x02\x00\x00\x00\x00\x00\x00\x00\x00\x80\x80\x80\x00\x00\x00\x00\x00@\x00\x00\x00\x80\x80OggS\x00\x04\xd7\x19\x00\x00\x00\x00\x00\x00\x9e\x97\x92\xfd\x02\x00\x00\x00mx\xf7;\x08\x01\x01\x01\x01\x01\x01\x01\x01\x00\n\x0e\x0e\x0e\x0e\x0e\x0e'
+
+
+# Alert sounds come from the freedesktop sound theme. The choice is saved as a
+# small user theme that inherits it and swaps only the alert events.
+_ALERT_THEME = "hyprcore"
+_ALERT_THEME_DIR = Path.home() / ".local" / "share" / "sounds" / _ALERT_THEME
+_ALERT_EVENTS = ("bell", "dialog-warning", "dialog-error")
+# libcanberra plays event sounds from the "freedesktop" theme unless an app
+# picks another one, and GTK on this desktop does not pick one. Overriding the
+# alert files in a user freedesktop theme reaches those apps too.
+_ALERT_OVERRIDE_DIR = Path.home() / ".local" / "share" / "sounds" / "freedesktop"
+_ALERT_MARKER = ".hyprcore-alert"
+_ALERT_SOUNDS = (
+    ("dialog-warning", "Warning"),
+    ("bell", "Bell"),
+    ("dialog-error", "Error"),
+    ("dialog-information", "Information"),
+    ("window-attention", "Attention"),
+    ("message", "Message"),
+    ("complete", "Complete"),
+    ("alarm-clock-elapsed", "Alarm"),
+    ("suspend-error", "Failure"),
+    ("none", "None"),
+)
+
+
+def _sound_dirs() -> list[Path]:
+    data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    dirs = [data_home / "sounds"]
+    for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"):
+        if d:
+            dirs.append(Path(d) / "sounds")
+    return dirs
+
+
+def _theme_sound(theme: str, event: str, seen: tuple = ()) -> Optional[Path]:
+    if not theme or theme in seen:
+        return None
+    for base in _sound_dirs():
+        folder = base / theme
+        if not (folder / "index.theme").is_file():
+            continue
+        for ext in (".oga", ".ogg", ".wav"):
+            cand = folder / "stereo" / f"{event}{ext}"
+            if cand.is_file():
+                return cand
+        index = configparser.ConfigParser(interpolation=None)
+        try:
+            index.read(folder / "index.theme", encoding="utf-8")
+            parents = index.get("Sound Theme", "Inherits", fallback="")
+        except configparser.Error:
+            parents = ""
+        for parent in [p.strip() for p in parents.split(",") if p.strip()]:
+            found = _theme_sound(parent, event, seen + (theme,))
+            if found:
+                return found
+    return None
+
+
+def _system_sound(event: str) -> Optional[Path]:
+    override = (_ALERT_OVERRIDE_DIR / "stereo").resolve()
+    for base in _sound_dirs():
+        folder = base / "freedesktop" / "stereo"
+        if folder.resolve() == override:
+            continue
+        for ext in (".oga", ".ogg", ".wav"):
+            cand = folder / f"{event}{ext}"
+            if cand.is_file():
+                return cand.resolve()
+    return None
+
+
+def _alert_sound_file(event: str) -> Optional[Path]:
+    return _system_sound(event) or _system_sound("bell")
+
+
+def _current_alert() -> str:
+    try:
+        text = (_ALERT_THEME_DIR / "alert").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "dialog-warning"
+    if text == "none":
+        return ""
+    return text if text in {k for k, _ in _ALERT_SOUNDS} else "dialog-warning"
+
+
+def _gsettings_sound(*args: str) -> None:
+    if quick._which("gsettings"):
+        quick._run_ok(["gsettings", *args])
+
+
+def _write_alert_files(stereo: Path, source: Optional[Path]) -> None:
+    stereo.mkdir(parents=True, exist_ok=True)
+    for name in _ALERT_EVENTS:
+        target = stereo / f"{name}.oga"
+        if target.is_symlink() or target.exists():
+            target.unlink()
+        if source is not None:
+            target.symlink_to(source)
+        else:
+            # A missing file falls back to the system theme, so silence needs
+            # a real file with no samples in it.
+            target.write_bytes(_SILENT_OGA)
+
+
+def _write_alert_override(event: str, source: Optional[Path]) -> None:
+    """Replace the alert sounds in the default theme, or put the originals back."""
+    stereo = _ALERT_OVERRIDE_DIR / "stereo"
+    marker = _ALERT_OVERRIDE_DIR / _ALERT_MARKER
+    if event == "dialog-warning":
+        # Warning is the stock alert sound, so the system files can show again.
+        if marker.exists():
+            for name in _ALERT_EVENTS:
+                target = stereo / f"{name}.oga"
+                if target.is_symlink() or target.exists():
+                    target.unlink()
+            marker.unlink()
+            for folder in (stereo, _ALERT_OVERRIDE_DIR):
+                try:
+                    folder.rmdir()
+                except OSError:
+                    pass
+        return
+    _ALERT_OVERRIDE_DIR.mkdir(parents=True, exist_ok=True)
+    _write_alert_files(stereo, source)
+    marker.write_text((event or "none") + "\n", encoding="utf-8")
+
+
+def _apply_alert(event: str) -> None:
+    source = _alert_sound_file(event) if event else None
+    _write_alert_files(_ALERT_THEME_DIR / "stereo", source)
+    _write_alert_override(event, source)
+    (_ALERT_THEME_DIR / "index.theme").write_text(
+        "[Sound Theme]\n"
+        "Name=hyprCore\n"
+        "Comment=Alert sound chosen in Settings\n"
+        "Inherits=freedesktop\n"
+        "Directories=stereo\n\n"
+        "[stereo]\n"
+        "OutputProfile=stereo\n",
+        encoding="utf-8",
+    )
+    (_ALERT_THEME_DIR / "alert").write_text((event or "none") + "\n", encoding="utf-8")
+    _gsettings_sound("set", "org.gnome.desktop.sound", "theme-name", _ALERT_THEME)
+    _gsettings_sound("set", "org.gnome.desktop.sound", "event-sounds", "true")
+
+
+_ALERT_PLAYER: dict = {"proc": None}
+
+
+def _play_alert(event: str) -> str:
+    """Play an alert sound. Returns an error message, or "" once it is playing."""
+    path = _alert_sound_file(event) if event else None
+    if path is None:
+        return "That sound file is missing."
+    player = quick._which("pw-play") or quick._which("paplay")
+    if not player:
+        return "No sound player found (pw-play or paplay)."
+    # The settings hub runs inside a systemd scope that kills detached children
+    # when it closes, so the player stays a child and is polled from the UI.
+    prev = _ALERT_PLAYER["proc"]
+    if prev is not None and prev.poll() is None:
+        prev.terminate()
+    try:
+        proc = subprocess.Popen(
+            [player, str(path)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+    except OSError as exc:
+        return f"Could not start {os.path.basename(player)}: {exc}"
+    _ALERT_PLAYER["proc"] = proc
+    try:
+        rc = proc.wait(timeout=0.25)
+    except subprocess.TimeoutExpired:
+        return ""
+    if rc == 0:
+        return ""
+    err = (proc.stderr.read() if proc.stderr else "").strip().splitlines()
+    return f"Could not play the sound: {err[-1] if err else f'exit {rc}'}"
+
+
 def sound_page() -> Gtk.Widget:
     box = _page()
     quick.pack_sound_controls(box, quit_on_advanced=False, compact=False)
+
+    box.pack_start(_section("Alert sound"), False, False, 0)
+    alert_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    alert = quick._device_combo()
+    current = _current_alert()
+    for event, label in _ALERT_SOUNDS:
+        if event and _alert_sound_file(event) is None:
+            continue
+        alert.append(event, label)
+    alert.set_active_id(current or "none")
+    play = _button("Play")
+
+    def _on_alert(c: Gtk.ComboBoxText) -> None:
+        choice = c.get_active_id()
+        if choice is None:
+            return
+        event = "" if choice == "none" else choice
+        _apply_alert(event)
+        play.set_sensitive(bool(event))
+        alert_status.set_text(_play_alert(event) if event else "")
+
+    alert.connect("changed", _on_alert)
+    play.set_sensitive(bool(current))
+    alert_status = _note("")
+
+    def _play_current(*_a) -> None:
+        choice = alert.get_active_id() or ""
+        alert_status.set_text(_play_alert("" if choice == "none" else choice))
+
+    play.connect("clicked", _play_current)
+    alert_row.pack_start(alert, True, True, 0)
+    alert_row.pack_start(play, False, False, 0)
+    box.pack_start(alert_row, False, False, 0)
+    box.pack_start(alert_status, False, False, 0)
+    box.pack_start(
+        _note("Played for warnings, errors, and the system bell in GTK apps."),
+        False,
+        False,
+        0,
+    )
+
     box.pack_start(_section("Microphone"), False, False, 0)
 
     def _pct() -> int:
@@ -1260,8 +1548,9 @@ def _pack_battery(box: Gtk.Box) -> None:
         box.pack_start(row, False, False, 0)
 
 
-def _desktop_files() -> list[tuple[str, str]]:
-    found: list[tuple[str, str]] = []
+def _desktop_files() -> list[tuple[str, str, frozenset[str]]]:
+    """Visible applications, with the MIME types each desktop file claims."""
+    found: list[tuple[str, str, frozenset[str]]] = []
     roots = []
     for d in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"):
         if d:
@@ -1276,22 +1565,48 @@ def _desktop_files() -> list[tuple[str, str]]:
                 continue
             seen.add(path.name)
             name = path.stem
+            mimes: set[str] = set()
+            hidden = False
             try:
+                section = ""
                 for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-                    if line.startswith("Name="):
+                    if line.startswith("["):
+                        section = line.strip()
+                        continue
+                    if section != "[Desktop Entry]":
+                        continue
+                    if line.startswith("Name=") and name == path.stem:
                         name = line.split("=", 1)[1].strip() or name
-                        break
+                    elif line.startswith("MimeType="):
+                        mimes.update(
+                            part.strip()
+                            for part in line.split("=", 1)[1].split(";")
+                            if part.strip()
+                        )
+                    elif line.startswith(("NoDisplay=", "Hidden=")):
+                        if line.split("=", 1)[1].strip().lower() == "true":
+                            hidden = True
             except OSError:
                 pass
-            found.append((path.name, name))
+            if hidden:
+                continue
+            found.append((path.name, name, frozenset(mimes)))
     found.sort(key=lambda item: item[1].lower())
     return found
+
+
+def _supports_mime(mimes: frozenset[str], mime: str) -> bool:
+    if mime in mimes:
+        return True
+    major = mime.split("/", 1)[0]
+    return bool(major) and f"{major}/*" in mimes
 
 
 def apps_page() -> Gtk.Widget:
     box = _page()
     box.pack_start(_section("Default applications"), False, False, 0)
     apps = _desktop_files()
+    by_id = {filename: title for filename, title, _mimes in apps}
     for label, mime in _APP_CATEGORIES:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         cap = Gtk.Label(label=label, xalign=0.0)
@@ -1306,10 +1621,19 @@ def apps_page() -> Gtk.Widget:
             current = out.strip()
         combo.append("", "")
         active_id = ""
-        for filename, title in apps:
+        shown = set()
+        for filename, title, mimes in apps:
+            if not _supports_mime(mimes, mime):
+                continue
             combo.append(filename, title)
+            shown.add(filename)
             if filename == current:
                 active_id = filename
+        # Keep the current default visible even if its desktop file does not
+        # list this type, which is the case for the mailto handler here.
+        if current and current not in shown:
+            combo.append(current, by_id.get(current, current))
+            active_id = current
         if active_id:
             combo.set_active_id(active_id)
         else:
@@ -1522,6 +1846,14 @@ def _draw_theme_preview(area: Gtk.DrawingArea, cr: cairo.Context, profile) -> bo
     h = area.get_allocated_height()
     if w < 20 or h < 20 or profile is None:
         return False
+    cr.save()
+    try:
+        import hyprcore_choice_dialog as choice
+
+        choice._rounded_rect(cr, 0, 0, w, h, 12)
+        cr.clip()
+    except Exception:
+        pass
     bg = _rgb(profile.background)
     fg = _rgb(profile.foreground)
     palette = getattr(profile, "palette", ()) or ()
@@ -1571,6 +1903,7 @@ def _draw_theme_preview(area: Gtk.DrawingArea, cr: cairo.Context, profile) -> bo
     bh = 34.0
     _paint_chip(cr, pad, y, bw, bh, "Button", _mix(bg, fg, 0.08), fg, border)
     _paint_chip(cr, pad + bw + gap, y, bw, bh, "Accent", accent, on_accent)
+    cr.restore()
     return False
 
 
@@ -1739,18 +2072,26 @@ def configs_page() -> Gtk.Widget:
         files.append(path)
         row = Gtk.ListBoxRow()
         row.get_style_context().add_class("hyprcore-list-row")
-        lab = Gtk.Label(label=str(rel), xalign=0.0)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        lab = Gtk.Label(label=rel.name, xalign=0.0)
         lab.set_ellipsize(Pango.EllipsizeMode.END)
         lab.get_style_context().add_class("hyprcore-row-title")
-        row.add(lab)
+        folder = str(rel.parent) if str(rel.parent) != "." else "configs"
+        desc = Gtk.Label(label=folder, xalign=0.0)
+        desc.set_ellipsize(Pango.EllipsizeMode.END)
+        desc.get_style_context().add_class("hyprcore-row-desc")
+        text.pack_start(lab, False, False, 0)
+        text.pack_start(desc, False, False, 0)
+        row.add(text)
         row._path = path  # type: ignore[attr-defined]
         lst.add(row)
     scroll = Gtk.ScrolledWindow()
     scroll.get_style_context().add_class("hyprcore-list-frame")
     scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-    scroll.set_size_request(-1, 160)
+    scroll.set_size_request(-1, 240)
+    scroll.set_vexpand(True)
     scroll.add(lst)
-    box.pack_start(scroll, False, False, 0)
+    box.pack_start(scroll, True, True, 0)
     buf = Gtk.TextBuffer()
     view = Gtk.TextView.new_with_buffer(buf)
     view.set_monospace(True)
@@ -2023,7 +2364,10 @@ def waybar_page() -> Gtk.Widget:
     draft = dict(state)
 
     box.pack_start(_section("Modules"), False, False, 0)
+    has_weather_key = bool(_weather_read().get("api_key"))
     for show_key, label, value_key, value_label in _WAYBAR_MODULE_ROWS:
+        if show_key == "show_weather" and not has_weather_key:
+            continue
         box.pack_start(
             _switch_row(
                 label,
@@ -2656,8 +3000,12 @@ def power_page() -> Gtk.Widget:
 
         sc.connect("value-changed", _on_level)
         GLib.idle_add(lambda gate=armed: (gate.update(ok=True), False)[1])
-        row.pack_start(cap, False, False, 0)
-        row.pack_start(sc, True, True, 0)
+        # Label starts on the left; the slider and percent sit on the right.
+        cap.set_hexpand(True)
+        sc.set_hexpand(False)
+        sc.set_size_request(220, -1)
+        row.pack_start(cap, True, True, 0)
+        row.pack_start(sc, False, False, 0)
         row.pack_start(pct, False, False, 0)
         box.pack_start(row, False, False, 0)
 
@@ -2781,8 +3129,8 @@ def system_page() -> Gtk.Widget:
     return box
 
 
-def keyboard_page() -> Gtk.Widget:
-    box = _page()
+def _keyboard_options() -> Gtk.Widget:
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     box.pack_start(_note("Layout is applied live and saved in the Hyprland input block."), False, False, 0)
 
     def _opt(key: str) -> str:
@@ -2801,9 +3149,11 @@ def keyboard_page() -> Gtk.Widget:
         ("kb_options", "Options"),
         ("kb_model", "Model"),
     ):
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("hyprcore-pref-row")
         cap = Gtk.Label(label=label, xalign=0.0)
         cap.set_width_chars(12)
+        cap.get_style_context().add_class("hyprcore-row-title")
         ent = Gtk.Entry()
         ent.set_hexpand(True)
         ent.set_text(_opt(key))
@@ -2857,6 +3207,7 @@ def keyboard_page() -> Gtk.Widget:
 
 _LAUNCH_PREFIX = "hyprcore-launch "
 _BIND_LINE = re.compile(r"^(bind\w*|unbind)\s*=\s*(.*)$")
+_LUA_BIND_HEAD = re.compile(r'^hl\.bind\(\s*"((?:\\.|[^"\\])*)"\s*,\s*hl\.dsp\.exec_cmd\(')
 _MODIFIER_KEYS = {
     "Control_L",
     "Control_R",
@@ -2884,7 +3235,69 @@ def _binds_conf_path() -> Path:
     return Path.home() / "configs" / "hypr" / "binds-personal.lua"
 
 
+def _lua_unquote(text: str, start: int) -> tuple[str, int] | None:
+    if start >= len(text) or text[start] != '"':
+        return None
+    out = []
+    i = start + 1
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            if i + 1 >= len(text):
+                return None
+            out.append(text[i + 1])
+            i += 2
+            continue
+        if ch == '"':
+            return "".join(out), i + 1
+        out.append(ch)
+        i += 1
+    return None
+
+
+def _lua_quote(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _split_lua_chord(chord: str) -> tuple[str, str]:
+    parts = [part for part in chord.replace("+", " ").split() if part]
+    if not parts:
+        return "", ""
+    return " ".join(parts[:-1]), parts[-1]
+
+
+def _parse_lua_bind_line(line: str) -> dict | None:
+    raw = line.rstrip("\n")
+    if raw[:1].isspace():
+        return None
+    match = _LUA_BIND_HEAD.match(raw)
+    if match is None:
+        return None
+    parsed = _lua_unquote(raw, match.end())
+    if parsed is None:
+        return None
+    command, _end = parsed
+    chord = match.group(1).replace('\\"', '"')
+    if "mouse:" in chord or "MOD2" in chord.split():
+        return None
+    mods, key = _split_lua_chord(chord)
+    if not key:
+        return None
+    return {
+        "kind": "bind",
+        "mods": mods,
+        "key": key,
+        "dispatcher": "exec",
+        "args": command,
+        "lua": True,
+        "chord": chord,
+    }
+
+
 def _parse_bind_line(line: str) -> dict | None:
+    lua_item = _parse_lua_bind_line(line)
+    if lua_item is not None:
+        return lua_item
     match = _BIND_LINE.match(line.strip())
     if match is None:
         return None
@@ -2899,6 +3312,7 @@ def _parse_bind_line(line: str) -> dict | None:
         "key": key,
         "dispatcher": dispatcher,
         "args": args,
+        "lua": False,
     }
 
 
@@ -2914,13 +3328,43 @@ def _command_from_bind(item: dict) -> str:
     return dispatcher or args
 
 
-def _format_bind(mods: str, key: str, command: str) -> str:
+def _launch_command(command: str) -> str:
+    command = command.strip()
+    if command.startswith(_LAUNCH_PREFIX):
+        return command
+    return _LAUNCH_PREFIX + command
+
+
+def _saved_command(command: str) -> str:
+    command = command.strip()
+    if command.startswith((_LAUNCH_PREFIX, "bash ", "sh ", "env ", "/")):
+        return command
+    return _launch_command(command)
+
+
+def _format_bind(mods: str, key: str, command: str, lua: bool = False, mod2: bool = False) -> str:
     mods = " ".join(mods.split())
     key = " ".join(key.split())
     command = command.strip()
+    if lua:
+        chord_parts = [part for part in mods.split() if part and part != "MOD2"]
+        if mod2:
+            chord_parts.append("MOD2")
+        chord_parts.append(key)
+        return (
+            f"hl.bind({_lua_quote(' + '.join(chord_parts))}, "
+            f"hl.dsp.exec_cmd({_lua_quote(_saved_command(command))}))"
+        )
     if command.startswith(_LAUNCH_PREFIX):
         command = command[len(_LAUNCH_PREFIX) :].strip()
     return f"bind = {mods}, {key}, exec, hyprcore-launch {command}"
+
+
+def _lua_mod2_chord(mods: str, key: str) -> str:
+    parts = [part for part in mods.split() if part and part != "MOD2"]
+    parts.append("MOD2")
+    parts.append(key)
+    return " + ".join(parts)
 
 
 def _bind_rows(text: str) -> list[tuple[int, dict]]:
@@ -2932,14 +3376,13 @@ def _bind_rows(text: str) -> list[tuple[int, dict]]:
     return rows
 
 
-def shortcuts_page() -> Gtk.Widget:
+def keyboard_page() -> Gtk.Widget:
     box = _page()
     path = _binds_conf_path()
+    lua_file = path.suffix == ".lua"
+    box.pack_start(_section("Custom shortcuts"), False, False, 0)
     box.pack_start(
-        _note(
-            "Saved as bind = CHORDS, KEY, exec, hyprcore-launch COMMAND. "
-            "Record ignores Num Lock, so one shortcut works either way."
-        ),
+        _note("Record ignores Num Lock, so one shortcut works either way."),
         False,
         False,
         0,
@@ -3050,17 +3493,26 @@ def shortcuts_page() -> Gtk.Widget:
         query = search.get_text().strip().casefold()
         shown = []
         for index, item in _bind_rows(_read()):
-            label = f"{item['mods']} + {item['key']}    {_command_from_bind(item)}"
+            chord = f"{item['mods']} + {item['key']}".strip()
+            command = _command_from_bind(item)
+            label = f"{chord}    {command}"
             if item["kind"] != "bind":
                 label = f"{item['kind']}  {label}"
+                chord = f"{item['kind']}  {chord}"
             if query and query not in label.casefold():
                 continue
             row = Gtk.ListBoxRow()
             row.get_style_context().add_class("hyprcore-list-row")
-            lab = Gtk.Label(label=label, xalign=0.0)
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            lab = Gtk.Label(label=chord, xalign=0.0)
             lab.set_ellipsize(Pango.EllipsizeMode.END)
             lab.get_style_context().add_class("hyprcore-row-title")
-            row.add(lab)
+            desc = Gtk.Label(label=command, xalign=0.0)
+            desc.set_ellipsize(Pango.EllipsizeMode.END)
+            desc.get_style_context().add_class("hyprcore-row-desc")
+            text.pack_start(lab, False, False, 0)
+            text.pack_start(desc, False, False, 0)
+            row.add(text)
             row._line = index  # type: ignore[attr-defined]
             row._item = item  # type: ignore[attr-defined]
             lst.add(row)
@@ -3101,7 +3553,16 @@ def shortcuts_page() -> Gtk.Widget:
             _refresh()
             return
         gone = lines[index].strip()
-        del lines[index]
+        drop = {index}
+        item = _parse_bind_line(lines[index])
+        if lua_file and item is not None:
+            twin = _lua_mod2_chord(item["mods"], item["key"])
+            for other, line in enumerate(lines):
+                parsed = _lua_unquote(line, line.find('"')) if 'hl.bind(' in line else None
+                if parsed and parsed[0] == twin:
+                    drop.add(other)
+        for drop_at in sorted(drop, reverse=True):
+            del lines[drop_at]
         if _write("".join(lines)):
             msg.set_text("Removed " + gone)
             state["line"] = None
@@ -3118,21 +3579,45 @@ def shortcuts_page() -> Gtk.Widget:
         if "\n" in cmd or "\n" in mods or "\n" in key_name:
             msg.set_text("Keep each field on one line")
             return
-        formatted = _format_bind(mods, key_name, cmd) + "\n"
+        formatted = _format_bind(mods, key_name, cmd, lua=lua_file) + "\n"
+        twin = _format_bind(mods, key_name, cmd, lua=True, mod2=True) + "\n" if lua_file else ""
         lines = _read().splitlines(keepends=True)
         index = state["line"]
+        old_item = None
+        if index is not None and 0 <= index < len(lines):
+            old_item = _parse_bind_line(lines[index])
         if index is None:
-            if lines and not lines[-1].endswith("\n"):
+            insert_at = len(lines)
+            if lua_file:
+                for pos, line in enumerate(lines):
+                    if line.startswith("hl.bind("):
+                        insert_at = pos + 1
+            if lines and insert_at == len(lines) and lines and not lines[-1].endswith("\n"):
                 lines[-1] = lines[-1] + "\n"
-            lines.append(formatted)
-            index = len(lines) - 1
-        elif index >= len(lines) or _parse_bind_line(lines[index]) is None:
+            lines.insert(insert_at, formatted)
+            index = insert_at
+            if twin:
+                lines.insert(insert_at + 1, twin)
+        elif index >= len(lines) or old_item is None:
             msg.set_text("That shortcut is no longer in the file")
             _refresh()
             return
         else:
             newline = "\n" if lines[index].endswith("\n") else ""
             lines[index] = formatted.rstrip("\n") + (newline or "\n")
+            if lua_file:
+                old_twin = _lua_mod2_chord(old_item["mods"], old_item["key"])
+                twin_at = None
+                for pos, line in enumerate(lines):
+                    parsed = _lua_unquote(line, line.find('"')) if "hl.bind(" in line else None
+                    if parsed and parsed[0] == old_twin:
+                        twin_at = pos
+                        break
+                if twin_at is None:
+                    lines.insert(index + 1, twin)
+                else:
+                    twin_nl = "\n" if lines[twin_at].endswith("\n") else ""
+                    lines[twin_at] = twin.rstrip("\n") + (twin_nl or "\n")
         if not _write("".join(lines)):
             return
         state["line"] = index
@@ -3177,7 +3662,17 @@ def shortcuts_page() -> Gtk.Widget:
     record.connect("clicked", _record)
     key.connect("key-press-event", _on_key)
     _refresh()
+
+    expander = Gtk.Expander(label="Keyboard options")
+    expander.set_expanded(False)
+    expander.get_style_context().add_class("hyprcore-expander")
+    expander.add(_keyboard_options())
+    box.pack_start(expander, False, False, 0)
     return box
+
+
+def shortcuts_page() -> Gtk.Widget:
+    return keyboard_page()
 
 
 _WEATHER_PREFS = Path.home() / ".config" / "hyprcore" / "weather.json"
@@ -3212,6 +3707,11 @@ def _weather_write(location: str, api_key: str) -> None:
     os.chmod(tmp, 0o600)
     tmp.replace(_WEATHER_PREFS)
     os.chmod(_WEATHER_PREFS, 0o600)
+
+
+def _weather_sync_waybar() -> tuple[bool, str]:
+    """Reload Waybar so weather appears only when a key is saved and enabled."""
+    return _waybar_restart()
 
 
 def _weather_error_message(body: str) -> str:
@@ -3430,7 +3930,8 @@ def weather_page() -> Gtk.Widget:
     current.pack_start(msg, False, False, 0)
     box.pack_start(current, False, False, 0)
 
-    box.pack_start(_section("Upcoming"), False, False, 0)
+    upcoming_lbl = _section("Upcoming")
+    box.pack_start(upcoming_lbl, False, False, 0)
     days_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     days_col.set_valign(Gtk.Align.CENTER)
     days_col.set_hexpand(True)
@@ -3457,6 +3958,19 @@ def weather_page() -> Gtk.Widget:
         days_col.pack_start(row, False, False, 0)
         days.append((name, icon, cond, hi, lo))
     box.pack_start(days_col, False, False, 0)
+
+    setup_msg = _note("Add a WeatherAPI.com key to show the forecast.")
+    setup_msg.set_no_show_all(True)
+    box.pack_start(setup_msg, False, False, 0)
+
+    bar_prefs = _waybar_load_modules()
+    bar_toggle = _switch_row(
+        "Show on Waybar",
+        bar_prefs.get("show_weather", True),
+        lambda on: _weather_set_waybar(on),
+    )
+    bar_toggle.set_no_show_all(True)
+    box.pack_start(bar_toggle, False, False, 0)
 
     drawer_btn = _button("API key  ▸")
     box.pack_end(drawer_btn, False, False, 0)
@@ -3627,14 +4141,36 @@ def weather_page() -> Gtk.Widget:
             hi.set_text(_weather_temp(info.get("maxtemp_f")))
             lo.set_text(_weather_temp(info.get("mintemp_f")))
 
+    def _set_forecast_visible(visible: bool) -> None:
+        for widget in (place, current, upcoming_lbl, days_col, bar_toggle):
+            widget.set_no_show_all(not visible)
+            widget.set_visible(visible)
+        setup_msg.set_visible(not visible)
+        refresh.set_visible(visible)
+
+    def _weather_set_waybar(on: bool) -> None:
+        prefs = _waybar_load_modules()
+        prefs["show_weather"] = bool(on)
+        try:
+            _waybar_write_modules(prefs)
+        except OSError as exc:
+            setup_msg.set_text(str(exc))
+            return
+        ok, out = _weather_sync_waybar()
+        if not ok:
+            setup_msg.set_text(out or "Waybar did not reload.")
+
     def _refresh(*_a) -> None:
         loc = location.get_text().strip()
         api_key = key.get_text().strip()
         state["gen"] += 1
         gen = state["gen"]
+        saved_key = bool(_weather_read().get("api_key"))
+        _set_forecast_visible(saved_key)
         if not api_key:
             _clear()
-            msg.set_text("Add a WeatherAPI.com key, then save.")
+            setup_msg.set_text("Add a WeatherAPI.com key to show the forecast.")
+            setup_msg.set_visible(True)
             _set_drawer(True)
             return
         if not loc:
@@ -3681,6 +4217,10 @@ def weather_page() -> Gtk.Widget:
         msg.set_text("Saved.")
         if api_key:
             _set_drawer(False)
+        _set_forecast_visible(bool(api_key))
+        ok, out = _weather_sync_waybar()
+        if not ok:
+            msg.set_text(out or "Saved, but Waybar did not reload.")
         _refresh()
 
     save.connect("clicked", _save)
@@ -3689,6 +4229,7 @@ def weather_page() -> Gtk.Widget:
     location.set_text(prefs["location"])
     key.set_text(prefs["api_key"])
     _sync_help()
+    _set_forecast_visible(bool(prefs["api_key"]))
     _set_drawer(not bool(prefs["api_key"]))
 
     GLib.idle_add(_refresh)
@@ -4451,6 +4992,11 @@ def software_page() -> Gtk.Widget:
         text.pack_start(desc, False, False, 0)
         inner.pack_start(check, False, False, 0)
         inner.pack_start(text, True, True, 0)
+        if installed:
+            badge = Gtk.Label(label="Installed")
+            badge.get_style_context().add_class("hyprcore-badge")
+            badge.set_valign(Gtk.Align.CENTER)
+            inner.pack_end(badge, False, False, 0)
         row.add(inner)
         row._pkg = str(item.get("name") or "")  # type: ignore[attr-defined]
         row._check = check  # type: ignore[attr-defined]
@@ -5103,6 +5649,11 @@ def flatpak_page() -> Gtk.Widget:
         text.pack_start(desc, False, False, 0)
         inner.pack_start(check, False, False, 0)
         inner.pack_start(text, True, True, 0)
+        if installed:
+            badge = Gtk.Label(label="Installed")
+            badge.get_style_context().add_class("hyprcore-badge")
+            badge.set_valign(Gtk.Align.CENTER)
+            inner.pack_end(badge, False, False, 0)
         row.add(inner)
         row._pkg = appid  # type: ignore[attr-defined]
         row._check = check  # type: ignore[attr-defined]

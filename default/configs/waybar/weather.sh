@@ -155,8 +155,11 @@ def _tooltip(data: dict) -> str:
 
 def main() -> int:
     location, api_key = _prefs()
-    if not api_key or not location:
-        emit("—", "Set a location and WeatherAPI key in Settings → Weather", "weather-setup")
+    if not api_key:
+        emit("", "", "weather-hidden")
+        return 0
+    if not location:
+        emit("—", "Set a location in Settings → Weather", "weather-setup")
         return 0
     try:
         data = _fetch(location, api_key)

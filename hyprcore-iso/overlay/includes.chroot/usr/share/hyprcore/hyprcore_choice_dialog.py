@@ -500,6 +500,13 @@ scrolledwindow.hyprcore-scroll label {{
   font-size: 11px;
   font-weight: 400;
 }}
+scrolledwindow.hyprcore-list-frame label.hyprcore-row-title,
+scrolledwindow.hyprcore-list-frame row.hyprcore-list-row label.hyprcore-row-title {{
+  color: {fg};
+  font-family: Sans;
+  font-size: 13px;
+  font-weight: 500;
+}}
 scrolledwindow.hyprcore-list-frame label.hyprcore-row-desc,
 scrolledwindow.hyprcore-list-frame row.hyprcore-list-row label.hyprcore-row-desc,
 scrolledwindow.hyprcore-well label.hyprcore-row-desc,
@@ -507,7 +514,7 @@ scrolledwindow.hyprcore-well row.hyprcore-list-row label.hyprcore-row-desc,
 scrolledwindow.hyprcore-scroll label.hyprcore-row-desc {{
   color: {hint};
   font-family: Sans;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }}
 textview.hyprcore-text, textview.hyprcore-text text {{
@@ -640,8 +647,13 @@ label.hyprcore-pct {{
 
 window.hyprcore-settings {{
   background-color: transparent;
-  color: {fg};
-  border-radius: 16px;
+  color: {text};
+  border-radius: 21px;
+}}
+window.hyprcore-settings,
+window.hyprcore-settings * {{
+  /* Offset dark shadow keeps light text readable on a light wallpaper. */
+  text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.80);
 }}
 window.hyprcore-settings label,
 window.hyprcore-settings button,
@@ -651,29 +663,29 @@ window.hyprcore-settings entry {{
 window.hyprcore-settings box.hyprcore-root.hyprcore-hub {{
   padding: 0;
   border: none;
-  background-color: {bg};
-  border-radius: 16px;
+  background-color: {glass_bg};
+  border-radius: 21px;
 }}
 window.hyprcore-settings box.hyprcore-sidebar {{
-  background-color: {sidebar};
+  background-color: {glass_bg};
   background-image: none;
-  border-top-left-radius: 16px;
-  border-bottom-left-radius: 16px;
+  border-top-left-radius: 21px;
+  border-bottom-left-radius: 21px;
 }}
 window.hyprcore-settings box.hyprcore-sidehead {{
-  background-color: {bar0};
-  background-image: {bar_fill};
-  border-top-left-radius: 16px;
+  background-color: {glass_bg};
+  background-image: none;
+  border-top-left-radius: 21px;
 }}
 window.hyprcore-settings box.hyprcore-headerbar {{
-  background-color: {bar0};
-  background-image: {bar_fill};
-  border-top-right-radius: 16px;
+  background-color: {glass_bg};
+  background-image: none;
+  border-top-right-radius: 21px;
 }}
 window.hyprcore-settings box.hyprcore-content {{
-  background-color: {bg};
+  background-color: {glass_bg};
   background-image: none;
-  border-bottom-right-radius: 16px;
+  border-bottom-right-radius: 21px;
 }}
 window.hyprcore-settings box.hyprcore-sep {{
   background-color: {hairline};
@@ -685,7 +697,7 @@ window.hyprcore-settings box.hyprcore-sidehead {{
   padding: 0 4px;
 }}
 window.hyprcore-settings label.hyprcore-sidebar-title {{
-  color: {fg};
+  color: {text};
   font-size: 15px;
   font-weight: 700;
 }}
@@ -698,7 +710,7 @@ window.hyprcore-settings button.hyprcore-iconbtn {{
   min-width: 34px;
   min-height: 34px;
   padding: 0;
-  color: {fg};
+  color: {text};
 }}
 window.hyprcore-settings button.hyprcore-iconbtn:hover {{
   background-color: {hairline};
@@ -708,14 +720,14 @@ window.hyprcore-settings entry.hyprcore-search {{
   background-image: none;
   border: none;
   box-shadow: none;
-  color: {fg};
+  color: {text};
   font-size: 15px;
   font-weight: 500;
   min-height: 34px;
   padding: 0 4px;
 }}
 window.hyprcore-settings label.hyprcore-nav-group {{
-  color: {muted};
+  color: {text};
   font-size: 11px;
   font-weight: 700;
   margin-top: 14px;
@@ -729,11 +741,12 @@ window.hyprcore-settings label.hyprcore-nav-group-first {{
 window.hyprcore-settings button.hyprcore-nav {{
   border-radius: 8px;
   padding: 6px 10px;
-  margin: 1px 8px;
+  margin: 2px 14px;
   min-height: 0;
 }}
 window.hyprcore-settings button.hyprcore-nav:hover {{
   background-color: {nav_hover};
+  background-image: none;
 }}
 window.hyprcore-settings button.hyprcore-nav.selected,
 window.hyprcore-settings button.hyprcore-nav.selected:hover {{
@@ -743,23 +756,23 @@ window.hyprcore-settings button.hyprcore-nav.selected:hover {{
 window.hyprcore-settings button.hyprcore-nav label.hyprcore-row-title {{
   font-size: 14px;
   font-weight: 500;
-  color: {fg};
+  color: {text};
 }}
 window.hyprcore-settings button.hyprcore-nav.selected label.hyprcore-row-title {{
   font-weight: 700;
-  color: {on_accent};
+  color: {text};
 }}
 window.hyprcore-settings box.hyprcore-headerbar {{
   min-height: 47px;
   padding: 0 12px 0 20px;
   border-bottom: 1px solid {border};
-  background-color: {bar0};
-  background-image: {bar_fill};
+  background-color: {glass_bg};
+  background-image: none;
 }}
 window.hyprcore-settings box.hyprcore-headerbar label.hyprcore-title {{
   font-size: 15px;
   font-weight: 700;
-  color: {fg};
+  color: {text};
 }}
 window.hyprcore-settings button.hyprcore-xclose {{
   background-color: transparent;
@@ -770,13 +783,13 @@ window.hyprcore-settings button.hyprcore-xclose {{
   min-width: 34px;
   min-height: 34px;
   font-size: 18px;
-  color: {fg};
+  color: {text};
 }}
 window.hyprcore-settings button.hyprcore-xclose:hover {{
   background-color: {hairline};
 }}
 window.hyprcore-settings label.hyprcore-heading {{
-  color: {muted};
+  color: {text};
   font-size: 11px;
   font-weight: 700;
   margin-top: 16px;
@@ -785,9 +798,9 @@ window.hyprcore-settings label.hyprcore-heading {{
   margin-right: 18px;
 }}
 window.hyprcore-settings box.hyprcore-card {{
-  background-color: {card};
+  background-color: transparent;
   background-image: none;
-  border: 1px solid {border};
+  border: 1px solid transparent;
   border-radius: 12px;
   padding: 8px 16px;
   margin-top: 6px;
@@ -797,7 +810,7 @@ window.hyprcore-settings box.hyprcore-card {{
 }}
 window.hyprcore-settings box.hyprcore-card label.hyprcore-subtitle,
 window.hyprcore-settings box.hyprcore-card label.hyprcore-row-desc {{
-  color: {muted};
+  color: {text};
   font-size: 12px;
 }}
 window.hyprcore-settings scrolledwindow.hyprcore-list-frame,
@@ -805,6 +818,7 @@ window.hyprcore-settings scrolledwindow.hyprcore-well,
 window.hyprcore-settings scrolledwindow.hyprcore-scroll {{
   border: none;
   background-color: transparent;
+  border-radius: 12px;
   padding: 4px 0;
 }}
 window.hyprcore-settings row.hyprcore-list-row {{
@@ -814,25 +828,25 @@ window.hyprcore-settings row.hyprcore-list-row {{
 }}
 window.hyprcore-settings row.hyprcore-list-row:hover,
 window.hyprcore-settings row.hyprcore-list-row:selected {{
-  background-color: {hairline};
+  background-color: {nav_hover};
 }}
 window.hyprcore-settings button.hyprcore-secondary {{
-  background-color: {control};
+  background-color: transparent;
   background-image: none;
-  color: {fg};
-  border: 1px solid {border};
+  color: {text};
+  border: 1px solid transparent;
   border-radius: 9px;
   padding: 6px 14px;
   font-size: 13px;
   font-weight: 600;
 }}
 window.hyprcore-settings button.hyprcore-secondary:hover {{
-  background-color: {control_hover};
+  background-color: transparent;
 }}
 window.hyprcore-settings button.hyprcore-primary {{
-  background-color: {accent};
+  background-color: transparent;
   background-image: none;
-  color: {on_accent};
+  color: {text};
   border: none;
   border-radius: 9px;
   padding: 6px 14px;
@@ -840,11 +854,26 @@ window.hyprcore-settings button.hyprcore-primary {{
   font-weight: 600;
 }}
 window.hyprcore-settings button.hyprcore-primary:hover {{
-  background-color: {btn_hover};
+  background-color: transparent;
+}}
+window.hyprcore-settings button.hyprcore-toggle-on,
+window.hyprcore-settings button.hyprcore-toggle-off {{
+  background-color: transparent;
+  background-image: none;
+  color: {text};
+  border: 1px solid transparent;
+  border-radius: 9px;
+}}
+window.hyprcore-settings button.hyprcore-toggle-on {{
+  border-color: {glass_border};
+}}
+window.hyprcore-settings button.hyprcore-toggle-on:hover,
+window.hyprcore-settings button.hyprcore-toggle-off:hover {{
+  background-color: transparent;
 }}
 window.hyprcore-settings entry {{
-  background-color: {control};
-  color: {fg};
+  background-color: {glass_control};
+  color: {text};
   border: none;
   border-radius: 8px;
   padding: 6px 10px;
@@ -858,7 +887,7 @@ window.hyprcore-settings entry.hyprcore-search {{
   padding: 0 4px;
 }}
 window.hyprcore-settings switch {{
-  background-color: {switch_off};
+  background-color: {glass_control};
   background-image: none;
   border: none;
   border-radius: 999px;
@@ -867,7 +896,7 @@ window.hyprcore-settings switch {{
   box-shadow: none;
 }}
 window.hyprcore-settings switch:checked {{
-  background-color: {accent};
+  background-color: {glass_accent};
 }}
 window.hyprcore-settings switch slider {{
   background-color: {fg};
@@ -880,7 +909,7 @@ window.hyprcore-settings switch slider {{
 }}
 window.hyprcore-settings scale trough,
 window.hyprcore-settings scale > trough {{
-  background-color: {border};
+  background-color: {glass_border};
   background-image: none;
   border: none;
   border-radius: 999px;
@@ -888,7 +917,7 @@ window.hyprcore-settings scale > trough {{
 }}
 window.hyprcore-settings scale highlight,
 window.hyprcore-settings scale > trough > highlight {{
-  background-color: {accent};
+  background-color: {glass_accent};
   background-image: none;
   border: none;
   border-radius: 999px;
@@ -896,7 +925,7 @@ window.hyprcore-settings scale > trough > highlight {{
 window.hyprcore-settings scale slider,
 window.hyprcore-settings scale > trough > slider,
 window.hyprcore-settings scale > trough > slider:hover {{
-  background-color: {accent};
+  background-color: {glass_accent};
   background-image: none;
   border: none;
   border-radius: 999px;
@@ -906,13 +935,165 @@ window.hyprcore-settings scale > trough > slider:hover {{
 window.hyprcore-settings box.hyprcore-pref-row {{
   min-height: 44px;
 }}
+window.hyprcore-settings box.hyprcore-pref-row label {{
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+}}
+window.hyprcore-settings combobox {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  padding: 0;
+  min-height: 36px;
+}}
 window.hyprcore-settings combobox button,
 window.hyprcore-settings combobox button.combo {{
-  background-color: {control};
+  background-color: {glass_control};
+  background-image: none;
   border: none;
   border-radius: 8px;
-  padding: 4px 10px;
-  color: {fg};
+  box-shadow: none;
+  padding: 6px 10px;
+  min-height: 36px;
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+}}
+window.hyprcore-settings combobox button label,
+window.hyprcore-settings combobox button cellview,
+window.hyprcore-settings combobox cellview {{
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+}}
+window.hyprcore-settings combobox arrow {{
+  color: {text};
+  -gtk-icon-source: -gtk-icontheme("pan-down-symbolic");
+  min-width: 16px;
+  min-height: 16px;
+}}
+window.hyprcore-settings spinbutton {{
+  background-color: {glass_control};
+  background-image: none;
+  border: none;
+  border-radius: 8px;
+  min-height: 36px;
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+}}
+window.hyprcore-settings spinbutton entry {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  min-height: 36px;
+  padding: 6px 10px;
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+}}
+window.hyprcore-settings spinbutton button {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  min-width: 28px;
+  min-height: 36px;
+  color: {text};
+  font-size: 14px;
+}}
+window.hyprcore-settings expander,
+window.hyprcore-settings expander.hyprcore-expander {{
+  color: {text};
+}}
+window.hyprcore-settings expander title,
+window.hyprcore-settings expander label {{
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}}
+window.hyprcore-settings expander arrow {{
+  color: {text};
+  min-width: 16px;
+  min-height: 16px;
+}}
+
+window.hyprcore-settings scrolledwindow.hyprcore-list-frame {{
+  background-color: {glass_card};
+  background-image: none;
+  border: 1px solid {glass_border};
+  border-radius: 12px;
+  padding: 6px;
+}}
+window.hyprcore-settings scrolledwindow.hyprcore-list-frame > viewport,
+window.hyprcore-settings scrolledwindow.hyprcore-list-frame list {{
+  background-color: transparent;
+  background-image: none;
+}}
+window.hyprcore-settings row.hyprcore-list-row {{
+  min-height: 52px;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0;
+  border: none;
+  border-bottom: 1px solid {border};
+}}
+window.hyprcore-settings row.hyprcore-list-row:last-child {{
+  border-bottom: none;
+}}
+window.hyprcore-settings row.hyprcore-list-row.current,
+window.hyprcore-settings row.hyprcore-list-row:hover,
+window.hyprcore-settings row.hyprcore-list-row:selected {{
+  background-color: {nav_hover};
+}}
+window.hyprcore-settings scrolledwindow.hyprcore-list-frame row.hyprcore-list-row label.hyprcore-row-title,
+window.hyprcore-settings row.hyprcore-list-row label.hyprcore-row-title {{
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+}}
+window.hyprcore-settings scrolledwindow.hyprcore-list-frame row.hyprcore-list-row label.hyprcore-row-desc,
+window.hyprcore-settings row.hyprcore-list-row label.hyprcore-row-desc {{
+  color: {text};
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+}}
+window.hyprcore-settings row.hyprcore-list-row image.hyprcore-row-icon {{
+  color: {text};
+}}
+window.hyprcore-settings label.hyprcore-badge {{
+  background-color: {nav_selected};
+  color: {text};
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-family: Inter, Cantarell, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+}}
+window.hyprcore-settings treeview.hyprcore-list {{
+  background-color: transparent;
+  color: {text};
+  font-size: 13px;
+}}
+window.hyprcore-settings treeview.hyprcore-list header button {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  color: {text};
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+}}
+window.hyprcore-settings treeview.hyprcore-list:selected {{
+  background-color: {nav_hover};
+  color: {text};
 }}
 """
 
@@ -994,6 +1175,16 @@ def _round_corners(cr, x, y, w, h, radius, tl, tr, br, bl) -> None:
     cr.close_path()
 
 
+def _in_settings_hub(widget: Gtk.Widget) -> bool:
+    hub = _HUB_CONTROL.get("win")
+    if hub is None:
+        return False
+    try:
+        return widget.get_toplevel() == hub
+    except Exception:
+        return False
+
+
 def _paint_bar(widget: Gtk.Widget) -> None:
     """Title bar in the sidebar color. The top-right follows the window corner."""
 
@@ -1002,10 +1193,18 @@ def _paint_bar(widget: Gtk.Widget) -> None:
         height = w.get_allocated_height()
         if width <= 1 or height <= 1:
             return False
-        rgb = _hex_rgb(_theme_chrome().get("sidebar") or "") or (54, 55, 55)
+        chrome = _theme_chrome()
+        hub = _in_settings_hub(w)
+        hex_color = chrome.get("bg") if hub else chrome.get("sidebar")
+        rgb = _hex_rgb(hex_color or "") or (33, 33, 33)
+        alpha = 0.22 if hub else 1.0
+        radius = 21 if hub else 16
         cr.save()
-        _round_corners(cr, 0, 0, width, height, 16, False, True, False, False)
-        cr.set_source_rgb(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+        cr.rectangle(0, 0, width, height)
+        cr.clip()
+        # Stack on the glass already painted underneath. Clearing would punch a hole.
+        _round_corners(cr, 0, 0, width, height, radius, False, True, False, False)
+        cr.set_source_rgba(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0, alpha)
         cr.fill()
         cr.restore()
         _propagate_children(w, cr)
@@ -1026,8 +1225,10 @@ def _paint_rounded(
     tr: bool = False,
     br: bool = False,
     bl: bool = False,
+    alpha: float = 1.0,
+    radius: int = 16,
 ) -> None:
-    """Opaque fill. Only the corners flagged true are rounded, so each one can follow the window."""
+    """Fill with optional alpha. Only the corners flagged true are rounded."""
 
     def _draw(w, cr) -> bool:
         width = w.get_allocated_width()
@@ -1035,9 +1236,13 @@ def _paint_rounded(
         if width <= 1 or height <= 1:
             return False
         rgb = _hex_rgb(hex_color) or (33, 33, 33)
+        fill_a = max(0.0, min(1.0, float(alpha)))
         cr.save()
-        _round_corners(cr, 0, 0, width, height, 16, tl, tr, br, bl)
-        cr.set_source_rgb(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0)
+        cr.rectangle(0, 0, width, height)
+        cr.clip()
+        # Nested panes stack on the root glass. Clearing would wipe that layer.
+        _round_corners(cr, 0, 0, width, height, radius, tl, tr, br, bl)
+        cr.set_source_rgba(rgb[0] / 255.0, rgb[1] / 255.0, rgb[2] / 255.0, fill_a)
         cr.fill()
         cr.restore()
         _propagate_children(w, cr)
@@ -1050,8 +1255,38 @@ def _paint_rounded(
     widget.connect("draw", _draw)
 
 
+def paint_settings_hour_strip(strip: Gtk.Widget) -> None:
+    """Rounded translucent strip for the weather hours."""
+
+    def _draw(w, cr) -> bool:
+        width = w.get_allocated_width()
+        height = w.get_allocated_height()
+        if width <= 2 or height <= 2:
+            return False
+        cr.save()
+        cr.rectangle(0, 0, width, height)
+        cr.clip()
+        _round_corners(cr, 0, 0, width, height, 18, True, True, True, True)
+        cr.clip()
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.28)
+        cr.paint()
+        _propagate_children(w, cr)
+        cr.restore()
+        return True
+
+    if getattr(strip, "_hyprcore_glass_painted", False):
+        return
+    try:
+        strip.set_app_paintable(True)
+    except Exception:
+        pass
+    _force_background(strip, 0.0, 0.0, 0.0, 0.0)
+    strip._hyprcore_glass_painted = True  # type: ignore[attr-defined]
+    strip.connect("draw", _draw)
+
+
 def paint_settings_card(card: Gtk.Widget) -> None:
-    """Rounded theme card. Used by the settings pages, which build their own boxes."""
+    """Extra translucent layer behind page text. Stacks on the glass fill."""
 
     def _draw(w, cr) -> bool:
         width = w.get_allocated_width()
@@ -1059,28 +1294,39 @@ def paint_settings_card(card: Gtk.Widget) -> None:
         if width <= 2 or height <= 2:
             return False
         chrome = _theme_chrome()
-        fill = _hex_rgb(chrome.get("card") or "") or (43, 45, 59)
-        edge = _hex_rgb(chrome.get("border") or "") or (56, 59, 75)
+        fill = _hex_rgb(chrome.get("bg") or "") or (33, 33, 33)
+        edge = _hex_rgb(chrome.get("fg") or "") or (238, 255, 255)
         cr.save()
-        _rounded_rect(cr, 0.5, 0.5, width - 1, height - 1, 12)
-        cr.set_source_rgb(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0)
+        cr.rectangle(0, 0, width, height)
+        cr.clip()
+        # Paint over the pane glass so the card reads more opaque.
+        _round_corners(cr, 0, 0, width, height, 12, True, True, True, True)
+        cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, 0.20)
         cr.fill_preserve()
-        cr.set_source_rgb(edge[0] / 255.0, edge[1] / 255.0, edge[2] / 255.0)
+        cr.set_source_rgba(edge[0] / 255.0, edge[1] / 255.0, edge[2] / 255.0, 0.12)
         cr.set_line_width(1)
         cr.stroke()
         cr.restore()
+        cr.save()
+        _round_corners(cr, 0, 0, width, height, 12, True, True, True, True)
+        cr.clip()
         _propagate_children(w, cr)
+        cr.restore()
         return True
 
+    if getattr(card, "_hyprcore_glass_painted", False):
+        return
     try:
         card.set_app_paintable(True)
     except Exception:
         pass
+    _force_background(card, 0.0, 0.0, 0.0, 0.0)
+    card._hyprcore_glass_painted = True  # type: ignore[attr-defined]
     card.connect("draw", _draw)
 
 
 def paint_settings_button(btn: Gtk.Widget) -> None:
-    """Solid theme button. Primary uses the accent; secondary uses the quiet bar."""
+    """Translucent button layer. Primary tints with the accent; secondary lifts the glass."""
 
     def _draw(w, cr) -> bool:
         width = w.get_allocated_width()
@@ -1090,34 +1336,47 @@ def paint_settings_button(btn: Gtk.Widget) -> None:
         chrome = _theme_chrome()
         ctx = w.get_style_context()
         primary = False
+        hover = False
         try:
             primary = ctx.has_class("hyprcore-primary")
+            hover = bool(ctx.get_state() & Gtk.StateFlags.PRELIGHT)
         except Exception:
             primary = False
-        fill_hex = chrome["accent"] if primary else chrome["control"]
-        fill = _hex_rgb(fill_hex) or (43, 45, 59)
-        edge = _hex_rgb(chrome.get("border") or "") or fill
+            hover = False
+        if primary:
+            fill = _hex_rgb(chrome.get("accent") or "") or (238, 255, 255)
+            alpha = 0.55 if hover else 0.42
+        else:
+            fill = _hex_rgb(chrome.get("fg") or "") or (238, 255, 255)
+            alpha = 0.16 if hover else 0.10
+        edge = _hex_rgb(chrome.get("fg") or "") or fill
+        edge_a = 0.12
         cr.save()
         _rounded_rect(cr, 0.5, 0.5, width - 1, height - 1, 8)
-        cr.set_source_rgb(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0)
+        cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, alpha)
         cr.fill_preserve()
         if not primary:
-            cr.set_source_rgb(edge[0] / 255.0, edge[1] / 255.0, edge[2] / 255.0)
+            cr.set_source_rgba(edge[0] / 255.0, edge[1] / 255.0, edge[2] / 255.0, edge_a)
             cr.set_line_width(1)
             cr.stroke()
         cr.restore()
         _propagate_children(w, cr)
         return True
 
+    if getattr(btn, "_hyprcore_glass_painted", False):
+        return
     try:
         btn.set_app_paintable(True)
     except Exception:
         pass
+    btn._hyprcore_glass_painted = True  # type: ignore[attr-defined]
+    _force_background(btn, 0.0, 0.0, 0.0, 0.0)
     btn.connect("draw", _draw)
+    btn.connect("state-flags-changed", lambda w, *_a: w.queue_draw())
 
 
 def _paint_nav_button(btn: Gtk.Widget) -> None:
-    """Selected row is the profile accent. Unselected rows stay clear."""
+    """Selected and hover rows are a light translucent layer. Unselected rows stay clear."""
 
     def _draw(w, cr) -> bool:
         width = w.get_allocated_width()
@@ -1125,15 +1384,20 @@ def _paint_nav_button(btn: Gtk.Widget) -> None:
         if width <= 2 or height <= 2:
             return False
         selected = False
+        hover = False
         try:
-            selected = w.get_style_context().has_class("selected")
+            ctx = w.get_style_context()
+            selected = ctx.has_class("selected")
+            hover = bool(ctx.get_state() & Gtk.StateFlags.PRELIGHT)
         except Exception:
             selected = False
-        if selected:
-            fill = _hex_rgb(_theme_chrome().get("nav_selected") or "") or (122, 162, 247)
+            hover = False
+        if selected or hover:
+            fill = _hex_rgb(_theme_chrome().get("fg") or "") or (238, 255, 255)
+            alpha = 0.14 if selected else 0.08
             cr.save()
             _rounded_rect(cr, 1, 1, width - 2, height - 2, 8)
-            cr.set_source_rgb(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0)
+            cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, alpha)
             cr.fill()
             cr.restore()
         _propagate_children(w, cr)
@@ -1144,6 +1408,174 @@ def _paint_nav_button(btn: Gtk.Widget) -> None:
     except Exception:
         pass
     btn.connect("draw", _draw)
+    btn.connect("state-flags-changed", lambda w, *_a: w.queue_draw())
+
+
+def paint_settings_list_frame(scroll: Gtk.Widget) -> None:
+    """Translucent card layer for a settings list. Clears the GTK viewport fill."""
+
+    def _draw(w, cr) -> bool:
+        width = w.get_allocated_width()
+        height = w.get_allocated_height()
+        if width <= 2 or height <= 2:
+            return False
+        chrome = _theme_chrome()
+        fill = _hex_rgb(chrome.get("bg") or "") or (33, 33, 33)
+        edge = _hex_rgb(chrome.get("fg") or "") or (238, 255, 255)
+        cr.save()
+        cr.rectangle(0, 0, width, height)
+        cr.clip()
+        # Paint over the pane glass so the list reads more opaque.
+        _round_corners(cr, 0, 0, width, height, 12, True, True, True, True)
+        cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, 0.20)
+        cr.fill_preserve()
+        cr.set_source_rgba(edge[0] / 255.0, edge[1] / 255.0, edge[2] / 255.0, 0.12)
+        cr.set_line_width(1)
+        cr.stroke()
+        cr.restore()
+        cr.save()
+        _round_corners(cr, 0, 0, width, height, 12, True, True, True, True)
+        cr.clip()
+        _propagate_children(w, cr)
+        cr.restore()
+        return True
+
+    def _clear(*_a) -> bool:
+        _clear_widget_bg(scroll)
+        try:
+            child = scroll.get_child()
+        except Exception:
+            child = None
+        if child is not None:
+            _force_background(child, 0.0, 0.0, 0.0, 0.0)
+            if isinstance(child, Gtk.Container):
+                for nested in child.get_children():
+                    _force_background(nested, 0.0, 0.0, 0.0, 0.0)
+        return False
+
+    if getattr(scroll, "_hyprcore_glass_painted", False):
+        return
+    try:
+        scroll.set_app_paintable(True)
+    except Exception:
+        pass
+    scroll._hyprcore_glass_painted = True  # type: ignore[attr-defined]
+    scroll.connect("draw", _draw)
+    scroll.connect("map", _clear)
+    _clear()
+
+
+def paint_settings_list_row(row: Gtk.Widget) -> None:
+    """Current, selected, and hover rows get a light translucent layer."""
+
+    def _draw(w, cr) -> bool:
+        width = w.get_allocated_width()
+        height = w.get_allocated_height()
+        if width <= 2 or height <= 2:
+            return False
+        active = False
+        try:
+            ctx = w.get_style_context()
+            active = (
+                ctx.has_class("current")
+                or bool(ctx.get_state() & Gtk.StateFlags.PRELIGHT)
+                or bool(ctx.get_state() & Gtk.StateFlags.SELECTED)
+            )
+        except Exception:
+            active = False
+        if active:
+            fill = _hex_rgb(_theme_chrome().get("fg") or "") or (238, 255, 255)
+            cr.save()
+            _rounded_rect(cr, 1, 1, width - 2, height - 2, 8)
+            cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, 0.10)
+            cr.fill()
+            cr.restore()
+        _propagate_children(w, cr)
+        return True
+
+    if getattr(row, "_hyprcore_glass_painted", False):
+        return
+    try:
+        row.set_app_paintable(True)
+    except Exception:
+        pass
+    row._hyprcore_glass_painted = True  # type: ignore[attr-defined]
+    _force_background(row, 0.0, 0.0, 0.0, 0.0)
+    row.connect("draw", _draw)
+    row.connect("state-flags-changed", lambda w, *_a: w.queue_draw())
+
+
+def paint_settings_badge(badge: Gtk.Widget) -> None:
+    """Connected pill as a light translucent layer."""
+
+    def _draw(w, cr) -> bool:
+        width = w.get_allocated_width()
+        height = w.get_allocated_height()
+        if width <= 2 or height <= 2:
+            return False
+        fill = _hex_rgb(_theme_chrome().get("fg") or "") or (238, 255, 255)
+        cr.save()
+        _rounded_rect(cr, 0, 0, width, height, height / 2.0)
+        cr.set_source_rgba(fill[0] / 255.0, fill[1] / 255.0, fill[2] / 255.0, 0.14)
+        cr.fill()
+        cr.restore()
+        # Label text is drawn by the widget itself, not a child.
+        return False
+
+    if getattr(badge, "_hyprcore_glass_painted", False):
+        return
+    badge._hyprcore_glass_painted = True  # type: ignore[attr-defined]
+    _force_background(badge, 0.0, 0.0, 0.0, 0.0)
+    badge.connect("draw", _draw)
+
+
+def glass_settings_tree(widget: Gtk.Widget) -> None:
+    """Paint leftover solid fills on a Settings page as transparent layers."""
+    try:
+        ctx = widget.get_style_context()
+    except Exception:
+        ctx = None
+    if ctx is not None:
+        try:
+            if ctx.has_class("hyprcore-list-frame") or ctx.has_class("hyprcore-well"):
+                paint_settings_list_frame(widget)
+            if ctx.has_class("hyprcore-list-row"):
+                paint_settings_list_row(widget)
+            if ctx.has_class("hyprcore-badge"):
+                paint_settings_badge(widget)
+            if ctx.has_class("hyprcore-card"):
+                paint_settings_card(widget)
+            if ctx.has_class("hyprcore-hour-strip"):
+                paint_settings_hour_strip(widget)
+            combo_button = False
+            try:
+                parent = widget.get_parent()
+                combo_button = isinstance(widget, Gtk.Button) and (
+                    isinstance(parent, Gtk.ComboBox)
+                    or (parent is not None and isinstance(parent.get_parent(), Gtk.ComboBox))
+                )
+            except Exception:
+                combo_button = False
+            if isinstance(widget, Gtk.Button) and (
+                combo_button
+                or ctx.has_class("hyprcore-secondary")
+                or ctx.has_class("hyprcore-primary")
+                or ctx.has_class("hyprcore-toggle-on")
+                or ctx.has_class("hyprcore-toggle-off")
+            ):
+                paint_settings_button(widget)
+        except Exception:
+            pass
+    if isinstance(widget, Gtk.ListBox) and not getattr(widget, "_hyprcore_glass_add", False):
+        widget._hyprcore_glass_add = True  # type: ignore[attr-defined]
+        widget.connect("add", lambda _lb, child: glass_settings_tree(child))
+    if isinstance(widget, Gtk.Container):
+        try:
+            children = widget.get_children()
+        except Exception:
+            children = []
+        for child in children:
+            glass_settings_tree(child)
 
 
 def _clear_widget_bg(widget: Gtk.Widget) -> None:
@@ -1340,7 +1772,7 @@ def _hub_shade_hide() -> None:
 
 
 def _hub_shade_show(on_dismiss) -> None:
-    """Full-screen dim behind Settings so the hub reads as the focused window."""
+    """Invisible full-screen catcher so a click outside Settings still closes it."""
     _hub_shade_hide()
     win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
     win.set_decorated(False)
@@ -1388,10 +1820,9 @@ def _hub_shade_show(on_dismiss) -> None:
         height = int(widget.get_allocated_height() or 0)
         if width <= 1 or height <= 1:
             return False
-        cr.set_source_rgba(0.0, 0.0, 0.0, 0.45)
-        cr.rectangle(0, 0, width, height)
-        cr.fill()
-        # Returning true keeps the theme from covering the translucent black.
+        cr.set_operator(cairo.OPERATOR_CLEAR)
+        cr.paint()
+        # Returning true keeps the theme from painting an opaque cover.
         return True
 
     win.connect("draw", _draw)
@@ -1414,8 +1845,9 @@ def _glass_root(
     radius_top: int | None = None,
     radius_bottom: int | None = None,
     color: str | None = None,
+    border: bool = False,
 ) -> None:
-    """Opaque rounded fill for dialogs. Nested Settings dialogs stay solid."""
+    """Rounded fill for dialogs. Nested Settings dialogs stay solid."""
     fill_a = float(alpha)
     corner = max(0, int(radius))
     top_r = corner if radius_top is None else max(0, int(radius_top))
@@ -1427,6 +1859,10 @@ def _glass_root(
         if width <= 1 or height <= 1:
             return False
         cr.save()
+        if fill_a < 1.0:
+            cr.set_operator(cairo.OPERATOR_CLEAR)
+            cr.paint()
+            cr.set_operator(cairo.OPERATOR_OVER)
         _rounded_rect(cr, 0, 0, width, height, corner, radius_top=top_r, radius_bottom=bot_r)
         rgb = _hex_rgb(color or _theme_chrome()["bg"]) or (30, 30, 30)
         cr.set_source_rgba(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, fill_a)
@@ -1434,7 +1870,28 @@ def _glass_root(
         cr.restore()
         return False
 
+    def _stroke(_widget, cr) -> bool:
+        if not border:
+            return False
+        width = box.get_allocated_width()
+        height = box.get_allocated_height()
+        if width <= 2 or height <= 2:
+            return False
+        chrome = _theme_chrome()
+        rgb = _hex_rgb(chrome.get("fg") or "") or (238, 255, 255)
+        cr.save()
+        _rounded_rect(
+            cr, 0.5, 0.5, width - 1, height - 1, corner, radius_top=top_r, radius_bottom=bot_r
+        )
+        cr.set_source_rgba(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 0.12)
+        cr.set_line_width(1)
+        cr.stroke()
+        cr.restore()
+        return False
+
     box.connect("draw", _draw)
+    if border:
+        box.connect_after("draw", _stroke)
 
 
 def _hex_rgb(h: str) -> Optional[Tuple[int, int, int]]:
@@ -1482,8 +1939,60 @@ def _profile_catalog_paths() -> list[str]:
     ]
 
 
+def _gtk_theme_profile() -> dict:
+    """Active suite profile, including this machine's gtk-theme selection."""
+    for path in (
+        os.path.expanduser("~/.local/lib/hyprcore/gtk-apps/gtk-theme/python"),
+        "/usr/local/lib/hyprcore/gtk-apps/gtk-theme/python",
+        "/usr/share/hyprcore/gtk-theme/python",
+        os.path.expanduser("~/.local/share/hyprcore"),
+    ):
+        if os.path.isdir(path) and path not in sys.path:
+            sys.path.insert(0, path)
+    try:
+        import gtk_theme
+
+        profile = gtk_theme.load_profile()
+    except Exception:
+        return {}
+    data = {
+        "id": profile.id,
+        "name": profile.name,
+        "foreground": profile.foreground,
+        "background": profile.background,
+        "palette": list(profile.palette),
+        "glass_text": profile.glass_text_hex(),
+    }
+    if profile.border:
+        data["border"] = profile.border
+    if profile.border_active:
+        data["border_active"] = list(profile.border_active)
+    if profile.border_inactive:
+        data["border_inactive"] = list(profile.border_inactive)
+    chrome = profile.chrome
+    data["chrome"] = {
+        "border_size": chrome.border_size,
+        "rounding": chrome.rounding,
+        "bevel": chrome.bevel,
+        "gradient": chrome.gradient,
+        "bar": list(chrome.bar) if chrome.bar else None,
+        "bar_inactive": list(chrome.bar_inactive) if chrome.bar_inactive else None,
+        "buttons": {
+            "size": chrome.button_size,
+            "kit": chrome.button_kit,
+            "minimize": chrome.minimize,
+            "maximize": chrome.maximize,
+            "close": chrome.close,
+        },
+    }
+    return data
+
+
 def _active_profile() -> dict:
-    """The profile named in ~/.config/gtk-apps/theme.toml."""
+    """The profile gtk-theme has selected for this machine."""
+    themed = _gtk_theme_profile()
+    if themed:
+        return themed
     profile_id = ""
     theme_path = os.path.expanduser("~/.config/gtk-apps/theme.toml")
     try:
@@ -1574,12 +2083,16 @@ def _theme_chrome() -> dict[str, str]:
         bar_fill = f"linear-gradient(to left, {bar0}, {bar1})"
     selection = _mix_hex(bg, accent, 0.34)
     hint = _mix_hex(fg, bg, 0.38)
+    glass_text = str(profile.get("glass_text") or "")
+    if _hex_rgb(glass_text) is None:
+        glass_text = "#ffffff"
     well_border = border
     on_accent = "#1d2021" if _relative_luminance(accent) >= 0.45 else fg
     bar_dir = "right" if str(chrome_raw.get("gradient") or "rtl") == "ltr" else "left"
     return {
         "bg": bg,
         "fg": fg,
+        "text": glass_text,
         "surface": _hex_to_rgba(bg, 0.5),
         "border": border,
         "selection": selection,
@@ -1588,8 +2101,8 @@ def _theme_chrome() -> dict[str, str]:
         "btn_hover": _mix_hex(bar0, accent, 0.22),
         "accent": accent,
         "on_accent": on_accent,
-        "muted": hint,
-        "hint": hint,
+        "muted": glass_text,
+        "hint": glass_text,
         "well": _hex_to_rgba(bg, 0.4),
         "well_border": well_border,
         "sidebar": sidebar,
@@ -1602,8 +2115,17 @@ def _theme_chrome() -> dict[str, str]:
         "control_hover": bar1,
         "switch_off": _mix_hex(bg, border, 0.55),
         "hairline": border,
-        "nav_hover": _hex_to_rgba(accent, 0.22),
-        "nav_selected": accent,
+        "nav_hover": _hex_to_rgba(fg, 0.08),
+        "nav_selected": _hex_to_rgba(fg, 0.14),
+        "glass_bg": _hex_to_rgba(bg, 0.22),
+        "glass_sidebar": _hex_to_rgba(bg, 0.22),
+        "glass_header": _hex_to_rgba(bg, 0.22),
+        "glass_border": _hex_to_rgba(fg, 0.12),
+        "glass_card": _hex_to_rgba(bg, 0.20),
+        "glass_control": _hex_to_rgba(fg, 0.10),
+        "glass_control_hover": _hex_to_rgba(fg, 0.16),
+        "glass_accent": _hex_to_rgba(accent, 0.42),
+        "glass_accent_hover": _hex_to_rgba(accent, 0.55),
     }
 
 
@@ -1638,8 +2160,8 @@ def _hypr_monitor_logical_size(mon: dict) -> Tuple[int, int]:
 
     hyprctl reports the mode size (e.g. 3840x2160) even when the output is
     rotated; layer-shell / cursor coords use the post-transform layout box.
-    Scale is applied after rotation so a 2x panel is centered in its logical
-    layout box, not the unscaled mode size.
+    Scale is applied after rotation so a 2x panel such as Wisecoco is centered
+    in its logical 1920x550 box, not the 3840x1100 mode size.
     """
     w = int(mon.get("width", 0) or 0)
     h = int(mon.get("height", 0) or 0)
@@ -3444,8 +3966,9 @@ def show_hub(
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     outer.get_style_context().add_class("hyprcore-root")
     outer.get_style_context().add_class("hyprcore-hub")
-    _glass_root(outer, alpha=1.0, radius=16)
+    _glass_root(outer, alpha=0.22, radius=21, border=True)
     win.add(outer)
+    _HUB_CONTROL["win"] = win
 
     body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
     body.set_hexpand(True)
@@ -3456,25 +3979,26 @@ def show_hub(
     nav_col.set_size_request(nav_w, -1)
     nav_col.set_vexpand(True)
     nav_col.get_style_context().add_class("hyprcore-sidebar")
-    _paint_rounded(nav_col, _theme_chrome()["sidebar"], tl=True, bl=True)
+    _paint_rounded(nav_col, _theme_chrome()["bg"], tl=True, bl=True, alpha=0.22, radius=21)
     body.pack_start(nav_col, False, False, 0)
 
     head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
     head.get_style_context().add_class("hyprcore-sidehead")
-    _paint_rounded(head, _theme_chrome()["sidebar"], tl=True)
+    _paint_rounded(head, _theme_chrome()["bg"], tl=True, alpha=0.22, radius=21)
     search_btn = Gtk.Button()
     search_btn.set_relief(Gtk.ReliefStyle.NONE)
     search_btn.set_tooltip_text("Search")
     search_btn.get_style_context().add_class("hyprcore-iconbtn")
     search_btn.add(Gtk.Image.new_from_icon_name("system-search-symbolic", Gtk.IconSize.BUTTON))
-    search_btn.set_margin_start(6)
+    search_btn.set_margin_start(12)
     side_title = Gtk.Label(label="Settings", xalign=0.0)
     side_title.set_hexpand(True)
     side_title.get_style_context().add_class("hyprcore-sidebar-title")
     side_title.set_margin_end(6)
     search = Gtk.SearchEntry()
     search.set_hexpand(True)
-    search.set_margin_end(6)
+    search.set_margin_start(12)
+    search.set_margin_end(10)
     search.set_placeholder_text("Search")
     search.get_style_context().add_class("hyprcore-search")
     search.set_no_show_all(True)
@@ -3490,6 +4014,7 @@ def show_hub(
     nav_scroll.connect("map", lambda *_a: _clear_widget_bg(nav_scroll) or False)
     nav = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     nav.set_size_request(nav_w, -1)
+    nav.set_margin_bottom(12)
     nav_scroll.add(nav)
     nav_col.pack_start(nav_scroll, True, True, 0)
 
@@ -3497,7 +4022,7 @@ def show_hub(
     sep.set_size_request(1, -1)
     sep.set_vexpand(True)
     sep.get_style_context().add_class("hyprcore-sep")
-    _paint_hex(sep, _theme_chrome()["hairline"])
+    _paint_hex(sep, _theme_chrome()["fg"], alpha=0.12)
     body.pack_start(sep, False, False, 0)
 
     right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -3505,11 +4030,11 @@ def show_hub(
     right.set_hexpand(True)
     right.set_vexpand(True)
     right.get_style_context().add_class("hyprcore-content")
-    _paint_rounded(right, _theme_chrome()["bg"], tr=True, br=True)
+    _paint_rounded(right, _theme_chrome()["bg"], tr=True, br=True, alpha=0.22, radius=21)
     body.pack_start(right, True, True, 0)
 
-    rest_left = max(0, (mon_w - panel_w) // 2)
-    rest_top = max(0, (mon_h - final_h) // 2)
+    rest_left = max(0, mon_w - panel_w - 8)
+    rest_top = 8
     size = {
         "h": final_h,
         "left": rest_left,
@@ -3632,8 +4157,10 @@ def show_hub(
     def _refresh_rest() -> None:
         _gdk, _hypr, mw, mh, reserved = _resolve_layer_monitor(win)
         if mw > 0:
-            size["left"] = max(0, (mw - panel_w) // 2)
-            size["rest_top"] = max(0, (mh - final_h) // 2 - reserved)
+            size["left"] = max(0, mw - panel_w - 8)
+            # Layer-shell top margins start below the Waybar reserved strip.
+            max_top = max(0, mh - reserved - final_h)
+            size["rest_top"] = min(8, max_top)
 
     def _lock_size() -> None:
         panel_h = int(size["h"])
@@ -3729,6 +4256,8 @@ def show_hub(
         if not size["animating"]:
             size["h"] = final_h
         right.show_all()
+        glass_settings_tree(right)
+        nav_col.queue_draw()
         if size.get("placed") is None:
             _lock_size()
 
@@ -3803,6 +4332,7 @@ def show_hub(
 
     def _open_search(*_a) -> None:
         side_title.hide()
+        search_btn.hide()
         search.show()
         search.grab_focus()
 
@@ -3811,6 +4341,7 @@ def show_hub(
             return False
         search.hide()
         side_title.show()
+        search_btn.show()
         return False
 
     search_btn.connect("clicked", _open_search)

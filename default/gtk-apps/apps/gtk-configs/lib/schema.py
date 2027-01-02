@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 FieldKind = Literal[
@@ -45,6 +46,23 @@ class SectionDef:
     blurb: str
     fields: list[FieldDef] = field(default_factory=list)
     raw_files: list[str] = field(default_factory=list)  # shown as Raw open buttons
+
+
+def _hostname() -> str:
+    try:
+        host = Path("/etc/hostname").read_text(encoding="utf-8").strip()
+    except OSError:
+        host = ""
+    return host or "unknown"
+
+
+def _theme_rel(name: str) -> str:
+    host_rel = f"gtk-apps/{_hostname()}/{name}"
+    shared = f"gtk-apps/{name}"
+    root = Path.home() / "configs"
+    if (root / host_rel).is_file():
+        return host_rel
+    return shared
 
 
 def build_schema() -> list[SectionDef]:
@@ -122,6 +140,7 @@ def build_schema() -> list[SectionDef]:
                 "hypr/binds-personal.lua",
                 "hypr/hyprpaper.conf",
                 "hypr/monitors.lua",
+                f"{_hostname()}/hypr/monitors.lua",
                 "hypr/workspaces.lua",
             ],
         ),
@@ -136,7 +155,7 @@ def build_schema() -> list[SectionDef]:
                 FieldDef("wb_border", "window#waybar border color", "color", "waybar/style.css", "css_border", key="window#waybar|border-bottom", color_kind="hex"),
                 FieldDef("wb_ws_active_bg", "Active workspace bg", "color", "waybar/style.css", "css_first", key="#workspaces button.active|background", color_kind="hex"),
             ],
-            raw_files=["waybar/style.css", "waybar/config"],
+            raw_files=["waybar/style.css", f"{_hostname()}/waybar/vars.css", "waybar/config"],
         ),
         SectionDef(
             id="waybar-modules",
@@ -346,8 +365,10 @@ def build_schema() -> list[SectionDef]:
             raw_files=[
                 "gtk-3.0/settings.ini",
                 "gtk-3.0/gtk.css",
+                f"{_hostname()}/gtk-3.0/gtk.css",
                 "gtk-4.0/settings.ini",
                 "gtk-4.0/gtk.css",
+                f"{_hostname()}/gtk-4.0/gtk.css",
                 "gtkrc-2.0",
                 "xsettingsd/xsettingsd.conf",
                 "icons/default/index.theme",
@@ -358,13 +379,13 @@ def build_schema() -> list[SectionDef]:
             title="Terminal / gtk-apps",
             blurb="Active profile id and raw profile JSON / app state.",
             fields=[
-                FieldDef("theme_profile", "theme.toml profile", "string", "gtk-apps/theme.toml", "toml", key="profile"),
+                FieldDef("theme_profile", "theme.toml profile", "string", _theme_rel("theme.toml"), "toml", key="profile"),
                 FieldDef("term_profile", "gtk-term profile", "string", "gtk-apps/gtk-term/state.toml", "toml", key="profile"),
                 FieldDef("edit_scheme", "gtk-edit scheme", "string", "gtk-apps/gtk-edit/config.toml", "ini", section="editor", key="scheme"),
             ],
             raw_files=[
-                "gtk-apps/theme.toml",
-                "gtk-apps/custom-profiles.json",
+                _theme_rel("theme.toml"),
+                _theme_rel("custom-profiles.json"),
                 "gtk-apps/gtk-term/state.toml",
                 "gtk-apps/gtk-edit/config.toml",
                 "gtk-apps/gtk-files/config.toml",

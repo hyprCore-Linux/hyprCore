@@ -1,7 +1,7 @@
 """Shared color profiles for the GTK-Apps suite (Python).
 
 Mirrors the Rust ``gtk-theme`` crate: same profile catalog, same
-``~/.config/gtk-apps/theme.toml`` persistence, and chrome CSS so Python
+``~/.config/gtk-apps/<hostname>/theme.toml`` persistence, and chrome CSS so Python
 apps stay visually consistent with the Rust suite.
 
 GTK4 helpers: :func:`attach_profile_menu`, :func:`apply_chrome`
@@ -43,8 +43,43 @@ def _profiles_json_path() -> Path:
 
 
 _THEME_DIR = Path.home() / ".config" / "gtk-apps"
-_THEME_PATH = _THEME_DIR / "theme.toml"
-_CUSTOM_PROFILES_PATH = _THEME_DIR / "custom-profiles.json"
+
+
+def _hostname() -> str:
+    try:
+        host = Path("/etc/hostname").read_text(encoding="utf-8").strip()
+    except OSError:
+        host = ""
+    return host or os.environ.get("HOSTNAME") or "unknown"
+
+
+def _host_theme_dir() -> Path:
+    return _THEME_DIR / _hostname()
+
+
+def _read_theme_file(name: str) -> Path:
+    host = _host_theme_dir() / name
+    if host.exists():
+        return host
+    return _THEME_DIR / name
+
+
+def _write_theme_file(name: str) -> Path:
+    host_dir = _host_theme_dir()
+    host_dir.mkdir(parents=True, exist_ok=True)
+    host = host_dir / name
+    shared = _THEME_DIR / name
+    if not host.exists() and shared.exists():
+        host.write_bytes(shared.read_bytes())
+    return host
+
+
+def theme_toml_path() -> Path:
+    return _read_theme_file("theme.toml")
+
+
+def custom_profiles_path() -> Path:
+    return _read_theme_file("custom-profiles.json")
 # GTK-Apps/gtk-theme/python/gtk_theme.py → suite root is parents[2]
 _SUITE_ROOT = Path(__file__).resolve().parent.parent.parent
 _THEME_EDITOR_RELEASE = (
@@ -250,10 +285,11 @@ def builtin_profiles() -> list[Profile]:
 
 
 def _load_custom_profiles() -> list[Profile]:
-    """User-saved profiles from ``~/.config/gtk-apps/custom-profiles.json``."""
+    """User-saved profiles from this machine's custom-profiles.json."""
     global _custom_cache, _custom_mtime
+    path = custom_profiles_path()
     try:
-        mtime = _CUSTOM_PROFILES_PATH.stat().st_mtime
+        mtime = path.stat().st_mtime
     except OSError:
         _custom_cache = []
         _custom_mtime = None
@@ -261,7 +297,7 @@ def _load_custom_profiles() -> list[Profile]:
     if _custom_cache is not None and _custom_mtime == mtime:
         return _custom_cache
     try:
-        data = json.loads(_CUSTOM_PROFILES_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         data = []
     out: list[Profile] = []
@@ -309,7 +345,7 @@ def default_profile() -> Profile:
 
 def load_theme_id() -> str:
     try:
-        text = _THEME_PATH.read_text(encoding="utf-8")
+        text = theme_toml_path().read_text(encoding="utf-8")
     except OSError:
         return _DEFAULT_ID
     match = re.search(r'(?m)^\s*profile\s*=\s*"([^"]+)"\s*$', text)
@@ -321,8 +357,9 @@ def load_theme_id() -> str:
 def save_theme_id(profile_id: str) -> None:
     if profile_by_id(profile_id) is None:
         return
-    _THEME_DIR.mkdir(parents=True, exist_ok=True)
-    _THEME_PATH.write_text(f'profile = "{profile_id}"\n', encoding="utf-8")
+    _write_theme_file("theme.toml").write_text(
+        f'profile = "{profile_id}"\n', encoding="utf-8"
+    )
 
 
 def load_profile() -> Profile:
@@ -386,6 +423,18 @@ def chrome_css(profile: Profile) -> str:
 @define-color theme_unfocused_selected_bg_color {accent};
 @define-color theme_unfocused_selected_fg_color {on_accent};
 @define-color blue_3 {accent};
+@define-color window_bg_color {bg};
+@define-color window_fg_color {fg};
+@define-color view_bg_color {bg};
+@define-color view_fg_color {fg};
+@define-color theme_bg_color {bg};
+@define-color theme_fg_color {fg};
+@define-color theme_base_color {bg};
+@define-color theme_text_color {fg};
+@define-color headerbar_bg_color {surface};
+@define-color headerbar_fg_color {fg};
+@define-color headerbar_backdrop_color {surface};
+@define-color headerbar_border_color {surface_alt};
 
 :root {{
   --accent-bg-color: {accent};
@@ -393,6 +442,14 @@ def chrome_css(profile: Profile) -> str:
   --accent-color: {accent};
   --accent-blue: {accent};
   --blue-3: {accent};
+  --window-bg-color: {bg};
+  --window-fg-color: {fg};
+  --view-bg-color: {bg};
+  --view-fg-color: {fg};
+  --headerbar-bg-color: {surface};
+  --headerbar-fg-color: {fg};
+  --headerbar-backdrop-color: {surface};
+  --headerbar-border-color: {surface_alt};
 }}
 
 window, window.csd, window.solid-csd {{
@@ -411,7 +468,7 @@ window .navigation-sidebar > row:selected image {{
   color: {on_accent};
 }}
 
-headerbar, headerbar.default-decoration, headerbar:backdrop,
+headerbar, headerbar.default-decoration, headerbar.windowhandle, headerbar:backdrop,
 .titlebar, .titlebar:backdrop,
 menubar, popovermenubar, .menubar, .toolbar, toolbar,
 actionbar, .meld-actionbar {{
@@ -1554,6 +1611,9 @@ def _sync_gtk_user_css(profile: Profile) -> None:
             )
             prev = _upsert_ini_key(prev, "gtk-button-images", "1")
             prev = _upsert_ini_key(prev, "gtk-menu-images", "1")
+            if ver == "gtk-4.0":
+                scheme = "prefer-dark" if profile.is_dark() else "prefer-light"
+                prev = _upsert_ini_key(prev, "color-scheme", scheme)
             settings.write_text(prev, encoding="utf-8")
         except OSError:
             pass
@@ -2648,6 +2708,12 @@ def apply_chrome(profile: Optional[Profile] = None) -> None:
         )
     css = chrome_css(profile)
     _chrome_provider.load_from_data(css.encode("utf-8"))
+    # Keep GTK4 named colors / prefer-dark aligned with the suite profile so
+    # title bars do not stay on the previous dark Adwaita header colors.
+    try:
+        _sync_gtk_user_css(profile)
+    except Exception:
+        pass
 
 
 
@@ -3398,6 +3464,10 @@ def apply_chrome_gtk3(profile: Optional[Profile] = None) -> None:
         )
     # GTK3 CssProvider rejects GTK4-only properties and fails the whole sheet.
     _chrome_provider.load_from_data(_css_for_gtk3(chrome_css(profile)).encode("utf-8"))
+    try:
+        _sync_gtk_user_css(profile)
+    except Exception:
+        pass
 
 
 def _css_for_gtk3(css: str) -> str:
@@ -3477,9 +3547,11 @@ def watch_theme(
     gi.require_version("Gio", "2.0")
     from gi.repository import Gio
 
-    if not _THEME_PATH.exists():
+    theme_path = theme_toml_path()
+    if not theme_path.exists():
         save_theme_id(load_theme_id())
-    file = Gio.File.new_for_path(str(_THEME_PATH))
+        theme_path = theme_toml_path()
+    file = Gio.File.new_for_path(str(theme_path))
     _monitor = file.monitor_file(Gio.FileMonitorFlags.NONE, None)
 
     def _changed(_mon, _file, _other, event):

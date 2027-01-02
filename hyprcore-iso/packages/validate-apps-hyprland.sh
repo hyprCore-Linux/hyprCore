@@ -390,9 +390,9 @@ else
 fi
 
 if grep -q 'namespace = "hyprcore-settings"' "$BUILD_ROOT/default/configs/hypr/hyprland.lua" 2>/dev/null \
-	&& grep -q 'alpha=0.86' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dialog.py" 2>/dev/null \
+	&& grep -q 'alpha=0.22' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dialog.py" 2>/dev/null \
 	&& grep -q 'set_namespace(win, "hyprcore-settings")' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dialog.py" 2>/dev/null; then
-	echo "  OK  Settings window dark glass, no Hyprland blur"
+	echo "  OK  Settings window translucent glass"
 	_ok=$((_ok + 1))
 else
 	echo "  MISSING  Settings translucent panel / blur off layerrule"
@@ -434,7 +434,7 @@ if grep -q 'def place_layer_at' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dia
 	&& grep -q 'if size.get("placed") == placed' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dialog.py" 2>/dev/null \
 	&& grep -q 'GtkLayerShell.set_namespace(win, "hyprcore-settings")' "$OVERLAY/usr/share/hyprcore/hyprcore_choice_dialog.py" 2>/dev/null \
 	&& grep -q 'animation = "slide top"' "$BUILD_ROOT/default/configs/hypr/hyprland.lua" 2>/dev/null \
-	&& grep -q 'blur = false' "$BUILD_ROOT/default/configs/hypr/hyprland.lua" 2>/dev/null; then
+	&& grep -A6 'name = "hyprcore-settings"' "$BUILD_ROOT/default/configs/hypr/hyprland.lua" 2>/dev/null | grep -q 'blur = true'; then
 	echo "  OK  settings panel slides from the top once, no re-animate on nav"
 	_ok=$((_ok + 1))
 else
